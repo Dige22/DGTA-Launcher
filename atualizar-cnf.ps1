@@ -220,6 +220,7 @@ try {
                 Remove-Item $tmp -Recurse -Force; throw 'o larp.exe extraído não bate com o código publicado.'
             }
             Move-Item $tmp $nova
+            $script:novaParcial = $nova   # se der erro daqui em diante, a pasta incompleta e apagada
 
             # 2. saves, configuracoes e ajudantes da versao anterior
             Set-Status 'rodando' 'Copiando saves e configurações...' 15
@@ -264,12 +265,12 @@ try {
             Set-Status 'rodando' 'Copiando o cache de shaders (pode levar alguns minutos)...' 25
             $cv = Join-Path $velha 'cache'
             if (Test-Path $cv) {
-                $tot = [math]::Max(1, (Get-Tamanho $cv))
+                $tot = [math]::Max([double]1, [double](Get-Tamanho $cv))
                 $p = Start-Process robocopy -ArgumentList "`"$cv`" `"$(Join-Path $nova 'cache')`" /E /MT:8 /R:1 /W:1 /NFL /NDL /NJH /NJS /NP" -WindowStyle Hidden -PassThru
                 while (-not $p.HasExited) {
                     Start-Sleep -Milliseconds 800
                     $f = Get-Tamanho (Join-Path $nova 'cache')
-                    Set-Status 'rodando' ("Copiando o cache de shaders: {0:N1} de {1:N1} GB" -f ($f / 1GB), ($tot / 1GB)) ([math]::Min(95, 25 + 70 * $f / $tot))
+                    Set-Status 'rodando' ("Copiando o cache de shaders: {0:N1} de {1:N1} GB" -f ($f / 1GB), ($tot / 1GB)) ([math]::Min([double]95, 25 + 70 * $f / $tot))
                 }
                 if ($p.ExitCode -ge 8) { throw 'falha ao copiar o cache.' }
             }
@@ -288,6 +289,7 @@ try {
             Write-Json (Get-InfoCompleta (Get-RelSalvo)) $InfoFile
             $msg = "CNF $($info.tag) instalado! A versão anterior ($(Split-Path $velha -Leaf)) ficou guardada como backup."
             if ($info.cache -match 'recompila') { $msg += ' Na primeira abertura ele vai recompilar shaders: deixe no menu até terminar.' }
+            $script:novaParcial = $null
             Set-Status 'ok' ($msg + $aviso) 100
         }
 
@@ -309,6 +311,7 @@ try {
         }
     }
 } catch {
+    if ($script:novaParcial -and (Test-Path $script:novaParcial)) { Remove-Item $script:novaParcial -Recurse -Force -ErrorAction SilentlyContinue }
     Set-Status 'erro' ('Não deu certo: ' + $_.Exception.Message)
     exit 1
 }
