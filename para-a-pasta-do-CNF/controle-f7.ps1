@@ -113,6 +113,12 @@ if (Test-Path $ci) {
 }
 if (-not $binds.Count -and -not $mira -and -not $miraR3) { exit 0 }
 
+# Registro do que o ajudante faz (logs\ajudante.log, recomeca a cada partida) para entender problemas depois
+$logAj = Join-Path $PSScriptRoot 'logs\ajudante.log'
+try { New-Item -ItemType Directory -Force (Split-Path $logAj) | Out-Null; Set-Content $logAj '' -Encoding UTF8 } catch {}
+function Write-Aj([string]$t) { try { Add-Content $logAj ((Get-Date).ToString('HH:mm:ss.fff') + '  ' + $t) -Encoding UTF8 } catch {} }
+Write-Aj ("inicio: dpad=$($binds.Count) segurar_lb_rb=$exigeLbRb mira_clique=$mira mira_r3_1p=$miraR3 tecla_mira=0x{0:X2} tecla_r3=0x{1:X2}" -f $vkMira, $vkR3)
+
 # Primeira pessoa: comeca com o valor salvo no settings.ini e acompanha o F7
 $settings = Join-Path $PSScriptRoot 'data\7952987A\settings.ini'
 function Get-PrimeiraPessoaArq {
@@ -121,6 +127,7 @@ function Get-PrimeiraPessoaArq {
 }
 $fpArq = Get-PrimeiraPessoaArq
 $primeiraPessoa = $fpArq -eq 'on'
+Write-Aj "primeira pessoa no inicio (settings.ini): $fpArq"
 
 # Espera o jogo abrir (ate 3 minutos)
 $deadline = (Get-Date).AddMinutes(3)
@@ -129,13 +136,14 @@ while (-not ($jogo = Get-Process larp -ErrorAction SilentlyContinue | Select-Obj
     Start-Sleep -Milliseconds 500
 }
 $pidJogo = [uint32]$jogo.Id
+Write-Aj "jogo aberto (pid $pidJogo)"
 
 # Teclas que soltam a mira por clique: F, E (veiculo), Esc, P (pausa)
 $soltaMira = @(0x46, 0x45, 0x1B, 0x50)
 $mirando = $false; $direitoAntes = $false; $soltaAntes = $false; $f7Antes = $false
 $mirandoAntes = $false; $r3Em = [datetime]::MaxValue; $ultimoArq = Get-Date
-function Stop-Mira { if ($script:mirando) { [PadF7]::KeyUp([byte]$vkMira); $script:mirando = $false } }
-function Switch-PrimeiraPessoa { $script:primeiraPessoa = -not $script:primeiraPessoa }
+function Stop-Mira { if ($script:mirando) { [PadF7]::KeyUp([byte]$vkMira); $script:mirando = $false; Write-Aj 'mira por clique: fechou' } }
+function Switch-PrimeiraPessoa([string]$por) { $script:primeiraPessoa = -not $script:primeiraPessoa; Write-Aj "F7 ($por): primeira pessoa = $($script:primeiraPessoa)" }
 
 try {
     while (-not $jogo.HasExited) {
@@ -154,7 +162,8 @@ try {
                     $b.Taps.RemoveAll([Predicate[datetime]]{ param($x) ($agora - $x).TotalMilliseconds -gt $janelaMs }) | Out-Null
                     if ($b.Taps.Count -ge $toques) {
                         [PadF7]::PressKey([byte]$b.Key); $b.Taps.Clear()
-                        if ($b.Key -eq 0x76) { Switch-PrimeiraPessoa }   # F7 pelo controle
+                        Write-Aj ("atalho do D-pad: tecla 0x{0:X2}" -f $b.Key)
+                        if ($b.Key -eq 0x76) { Switch-PrimeiraPessoa 'controle' }   # F7 pelo controle
                     }
                 } else { $b.Taps.Clear() }
             }
@@ -163,13 +172,13 @@ try {
 
         # F7 apertado no teclado tambem troca a primeira pessoa
         $f7 = [PadF7]::Down(0x76)
-        if ($f7 -and -not $f7Antes -and $naJanela) { Switch-PrimeiraPessoa }
+        if ($f7 -and -not $f7Antes -and $naJanela) { Switch-PrimeiraPessoa 'teclado' }
         $f7Antes = $f7
         # se o menu do CNF (F10) mudar a primeira pessoa, o settings.ini muda: segue o arquivo
         if (($agora - $ultimoArq).TotalSeconds -ge 1) {
             $ultimoArq = $agora
             $v = Get-PrimeiraPessoaArq
-            if ($v -and $v -ne $fpArq) { $fpArq = $v; $primeiraPessoa = $v -eq 'on' }
+            if ($v -and $v -ne $fpArq) { $fpArq = $v; $primeiraPessoa = $v -eq 'on'; Write-Aj "settings.ini mudou: primeira pessoa = $v" }
         }
 
         # 2) Mira por clique
@@ -179,7 +188,7 @@ try {
             if (-not $naJanela) { Stop-Mira }
             elseif ($direito -and -not $direitoAntes) {
                 # cada clique (no momento em que aperta) troca: abre ou fecha a mira
-                if ($mirando) { Stop-Mira } else { [PadF7]::KeyDown([byte]$vkMira); $mirando = $true }
+                if ($mirando) { Stop-Mira } else { [PadF7]::KeyDown([byte]$vkMira); $mirando = $true; Write-Aj 'mira por clique: abriu' }
             }
             elseif ($solta -and -not $soltaAntes) { Stop-Mira }
             $soltaAntes = $solta
@@ -190,11 +199,14 @@ try {
         if ($miraR3) {
             # mirando: mira por clique, botao direito, tecla de mirar do teclado (Z) ou LT do controle
             $mirandoAgora = $naJanela -and ($mirando -or $direito -or [PadF7]::Down($vkMira) -or [PadF7]::LeftTrigger -gt 60)
-            if ($mirandoAgora -and -not $mirandoAntes -and $primeiraPessoa) { $r3Em = $agora.AddMilliseconds(220) }
+            if ($mirandoAgora -and -not $mirandoAntes) {
+                Write-Aj ("comecou a mirar (clique=$mirando direito=$direito LT=$([PadF7]::LeftTrigger)) primeira pessoa=$primeiraPessoa")
+                if ($primeiraPessoa) { $r3Em = $agora.AddMilliseconds(220) }
+            }
             if (-not $mirandoAgora) { $r3Em = [datetime]::MaxValue }
-            if ($agora -ge $r3Em) { [PadF7]::PressKey([byte]$vkR3); $r3Em = [datetime]::MaxValue }
+            if ($agora -ge $r3Em) { [PadF7]::PressKey([byte]$vkR3); $r3Em = [datetime]::MaxValue; Write-Aj 'R3 apertado (mira de perto)' }
             $mirandoAntes = $mirandoAgora
         }
         Start-Sleep -Milliseconds 10
     }
-} finally { Stop-Mira }
+} finally { Stop-Mira; Write-Aj 'jogo fechou' }

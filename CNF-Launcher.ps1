@@ -76,7 +76,7 @@ $AcoesTeclado = [ordered]@{
 }
 
 # ---------- Configuracao ----------
-$cfg = @{ modo = 1; perfil = 'series-s-nvidia'; lembrete = 120; reabrir = $true; controle = $true; fundo = ''; auto_baixar = $true; ultima_busca = ''; janelona = $true }
+$cfg = @{ modo = 1; perfil = 'series-s-nvidia'; lembrete = 120; reabrir = $true; controle = $true; fundo = ''; auto_baixar = $true; ultima_busca = ''; janelona = $true; fechar_joy = $true }
 if (Test-Path $CfgFile) {
     try {
         $lido = Get-Content $CfgFile -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -499,7 +499,7 @@ function Format-Quando([datetime]$d) {
               </RadioButton>
             </UniformGrid>
             <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-              <CheckBox x:Name="ChkJoy" Style="{StaticResource Chave}" Content="Fechar JoyXoff"/>
+              <CheckBox x:Name="ChkJoy" Style="{StaticResource Chave}" Content="Fechar JoyXoff no jogo" ToolTip="Fecha o JoyXoff enquanto joga (ele duplica os comandos do controle e pode deixar botões presos) e abre de novo quando o jogo fechar."/>
               <Button x:Name="BtnPrevia" Style="{StaticResource Link}" Margin="16,0,0,0" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal">
                   <TextBlock Text="&#xE7B3;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
@@ -822,7 +822,9 @@ foreach ($i in 1, 2, 3) {
     $ui["Modo$i"].Tag = $i
     $ui["Modo$i"].Add_Checked({ param($s) $cfg.modo = [int]$s.Tag; Update-Perfil; Save-Config })
 }
-$ui.ChkJoy.IsChecked = $false                      # padrao: nao fecha o JoyXoff (nao fica salvo)
+$ui.ChkJoy.IsChecked = [bool]$cfg.fechar_joy           # padrao: fecha o JoyXoff durante o jogo e reabre depois
+$ui.ChkJoy.Add_Click({ $cfg.fechar_joy = [bool]$ui.ChkJoy.IsChecked; Save-Config })
+$JoyMarca = Join-Path $Dados 'joyxoff-reabrir.txt'
 $ui.ChkReabrir.IsChecked = [bool]$cfg.reabrir
 $ui.ChkControle.IsChecked = [bool]$cfg.controle
 $ui.ChkReabrir.Add_Click({ $cfg.reabrir = [bool]$ui.ChkReabrir.IsChecked; Save-Config })
@@ -1356,6 +1358,8 @@ $ui.BtnJogar.Add_Click({
     Update-Tela
     $livreAntes = Get-RamLivreGB
     $res = @()
+    # guarda onde esta o JoyXoff para abrir de novo quando o jogo fechar
+    if ($joy) { $jp = Get-Process Joyxoff -ErrorAction SilentlyContinue | Select-Object -First 1; if ($jp -and $jp.Path) { Set-Content $JoyMarca $jp.Path -Encoding UTF8 } }
     try { $res = @(& $Limpar -Modo $modo -FecharJoyxoff:$joy) } catch {}
     Start-Sleep -Milliseconds 800
     $liberou = [math]::Max(0, (Get-RamLivreGB) - $livreAntes)
@@ -1722,6 +1726,11 @@ $ui.ChkAutoBaixar.Add_Click({ $cfg.auto_baixar = [bool]$ui.ChkAutoBaixar.IsCheck
 
 # ---------- Inicio ----------
 $janela.Add_Loaded({
+    # JoyXoff fechado para jogar: abre de novo (o jogo ja fechou)
+    if (-not $Captura -and (Test-Path $JoyMarca) -and -not (Get-Process larp -ErrorAction SilentlyContinue)) {
+        $jx = (Get-Content $JoyMarca -TotalCount 1 -Encoding UTF8).Trim(); Remove-Item $JoyMarca -Force -ErrorAction SilentlyContinue
+        if ($jx -and (Test-Path $jx) -and -not (Get-Process Joyxoff -ErrorAction SilentlyContinue)) { try { Start-Process $jx -WorkingDirectory (Split-Path $jx) } catch {} }
+    }
     $s = @(Update-Stats)
     if (Test-Path $ErroFile) { Show-Aviso ((Get-Content $ErroFile -Raw -Encoding UTF8).Trim()) -Log }
     elseif ($PosSessao -and $s.Count) {
