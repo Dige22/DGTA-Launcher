@@ -64,8 +64,11 @@ $AcoesPad = [ordered]@{
 $Direcoes = [ordered]@{ 'cima' = 'D-pad cima'; 'baixo' = 'D-pad baixo'; 'esquerda' = 'D-pad esquerda'; 'direita' = 'D-pad direita' }
 $AcoesTeclado = [ordered]@{
     'move_up' = 'Andar para frente'; 'move_down' = 'Andar para trás'; 'move_left' = 'Andar para a esquerda'; 'move_right' = 'Andar para a direita'
-    'sprint' = 'Correr'; 'jump' = 'Pular'; 'crouch' = 'Agachar'; 'walk' = 'Andar devagar (segurar)'
-    'enter_vehicle' = 'Entrar / sair do veículo'; 'interact' = 'Interagir'; 'reload' = 'Recarregar'; 'melee' = 'Corpo a corpo'
+    # Os nomes do controls.ini sao de botoes de controle, nao do que o jogo faz: no CNF, "crouch" corre,
+    # "sprint" pula, "reload" agacha e "jump" recarrega (ver comentario do controls.example.ini).
+    'crouch' = 'Correr'; 'sprint' = 'Pular'; 'reload' = 'Agachar / furtivo'; 'walk' = 'Andar devagar (segurar)'
+    'enter_vehicle' = 'Entrar / sair do veículo'; 'interact' = 'Interagir'; 'jump' = 'Recarregar'; 'melee' = 'Corpo a corpo'
+    'handbrake' = 'Freio de mão (no carro)'; 'horn' = 'Buzina (no carro)'; 'headlights' = 'Faróis (no carro)'; 'radio_wheel' = 'Rádio (no carro)'
     'cover' = 'Cobertura'; 'weapon_wheel' = 'Roda de armas'; 'aim_key' = 'Mirar (além do botão direito)'; 'shoot_key' = 'Atirar (além do botão esquerdo)'
     'look_behind' = 'Olhar para trás'; 'focus' = 'Foco / especial'; 'view' = 'Trocar câmera'; 'map' = 'Mapa'
     'menu' = 'Menu'; 'pause' = 'Pausa'; 'confirm' = 'Confirmar'; 'cancel' = 'Voltar'
@@ -949,6 +952,20 @@ function Set-Tecla([string]$chave, [string]$valor) {
     if (-not $feito) { $ls.Add("$chave = $valor") }
     [IO.File]::WriteAllLines($ControlsIni, [string[]]$ls, (New-Object Text.UTF8Encoding $false))
 }
+function Repair-TeclaMira {
+    # A mira por clique segura a tecla "Mirar" (aim_key). Se ela ficou sem tecla de teclado
+    # (none ou so botao do mouse), coloca o Z (ou outra livre) junto, para a mira por clique continuar funcionando.
+    if ((Read-Atalhos).mira_clique -ne '1') { return '' }
+    $v = Read-Teclas
+    $atual = @(([string]$v['aim_key']) -split ',' | ForEach-Object { $_.Trim().ToUpper() } | Where-Object { $_ -and $_ -ne 'NONE' })
+    $teclado = '^([A-Z0-9]|SPACE|TAB|CAPSLOCK|ALT|CTRL|SHIFT)$'
+    if (@($atual | Where-Object { $_ -match $teclado }).Count) { return '' }
+    $usadas = @(); foreach ($k in $v.Keys) { if ($k -ne 'aim_key') { $usadas += ([string]$v[$k]) -split ',' | ForEach-Object { $_.Trim().ToUpper() } } }
+    $livre = @('Z', 'K', 'J', 'U', 'Y', 'L') | Where-Object { $usadas -notcontains $_ } | Select-Object -First 1
+    if (-not $livre) { $livre = 'Z' }
+    Set-Tecla 'aim_key' ((@($atual) + $livre) -join ', '); Set-PerfilTeclas
+    return "A tecla Mirar estava sem tecla do teclado: coloquei o $livre (a mira por clique usa ela)."
+}
 function Set-PerfilTeclas {
     # Mudou uma tecla: o perfil do CNF vira "custom" (senao o preset do menu manda).
     $v = Read-Teclas
@@ -1021,8 +1038,8 @@ foreach ($x in 0.5, 0.75, 1.0, 1.25, 1.5, 2.0) {
     $r.Add_Click({ param($s) Set-Tecla 'sensitivity' ([double]$s.Tag).ToString([Globalization.CultureInfo]::InvariantCulture); $ui.TxtTeclasAviso.Text = 'Sensibilidade salva.' })
     [void]$ui.PainelSens.Children.Add($r)
 }
-$ui.ChkMiraClique.Add_Click({ $script:atalhos = Read-Atalhos; $script:atalhos.mira_clique = $(if ($ui.ChkMiraClique.IsChecked) { '1' } else { '0' }); $script:atalhos.dpad = $(if ($cfg.controle) { '1' } else { '0' }); Save-Atalhos $script:atalhos; $ui.TxtTeclasAviso.Text = 'Salvo. Vale na próxima vez que abrir o jogo.' })
-$ui.ChkMiraR3.Add_Click({ $script:atalhos = Read-Atalhos; $script:atalhos.mira_r3_1p = $(if ($ui.ChkMiraR3.IsChecked) { '1' } else { '0' }); Save-Atalhos $script:atalhos; $ui.TxtTeclasAviso.Text = 'Salvo. Vale na próxima vez que abrir o jogo.' })
+$ui.ChkMiraClique.Add_Click({ $script:atalhos = Read-Atalhos; $script:atalhos.mira_clique = $(if ($ui.ChkMiraClique.IsChecked) { '1' } else { '0' }); $script:atalhos.dpad = $(if ($cfg.controle) { '1' } else { '0' }); Save-Atalhos $script:atalhos; $m = Repair-TeclaMira; Update-Teclas; $ui.TxtTeclasAviso.Text = $(if ($m) { $m } else { 'Salvo. Vale na próxima vez que abrir o jogo.' }) })
+$ui.ChkMiraR3.Add_Click({ $script:atalhos = Read-Atalhos; $script:atalhos.mira_r3_1p = $(if ($ui.ChkMiraR3.IsChecked) { '1' } else { '0' }); Save-Atalhos $script:atalhos; $m = Repair-TeclaMira; Update-Teclas; $ui.TxtTeclasAviso.Text = $(if ($m) { $m } else { 'Salvo. Vale na próxima vez que abrir o jogo.' }) })
 $ui.ChkLbRb.Add_Click({ $script:atalhos.segurar_lb_rb = $(if ($ui.ChkLbRb.IsChecked) { '1' } else { '0' }); Save-Atalhos $script:atalhos; Update-Atalhos })
 $ui.ChkInverter.Add_Click({ Set-Tecla 'invert_y' $(if ($ui.ChkInverter.IsChecked) { '1' } else { '0' }); $ui.TxtTeclasAviso.Text = 'Salvo.' })
 $ui.BtnTeclasPadrao.Add_Click({
@@ -1344,6 +1361,7 @@ $ui.BtnJogar.Add_Click({
     Update-Tela
     $argumentos = '--jogo "{0}" --dados "{1}" --perfil {2} --modo {3} --lembrete {4} --controle {5} --reabrir "{6}"' -f `
         $JogoDir, $Dados, $cfg.perfil, $modo, [int]$cfg.lembrete, $(if ($cfg.controle -or $script:atalhos.mira_clique -eq '1' -or $script:atalhos.mira_r3_1p -eq '1') { 1 } else { 0 }), $(if ($cfg.reabrir) { $Vbs } else { '' })
+    try { [void](Repair-TeclaMira) } catch {}
     Start-Process -FilePath $Vigia -ArgumentList $argumentos -WorkingDirectory $Raiz
 
     # Fecha assim que o jogo abrir (ou depois de 25 s, se ele demorar).
