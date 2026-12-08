@@ -226,7 +226,7 @@ try {
             Set-Status 'rodando' 'Copiando saves e configurações...' 15
             & robocopy (Join-Path $velha 'data') (Join-Path $nova 'data') /E /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
             if ($LASTEXITCODE -ge 8) { throw 'falha ao copiar os saves (data).' }
-            foreach ($f in 'game-dir.txt', 'series-s-nvidia.cmd', 'controle-f7.ps1', 'atalhos-controle.ini', 'controls.ini') {
+            foreach ($f in 'game-dir.txt', 'series-s-nvidia.cmd', 'controle-f7.ps1', 'atalhos-controle.ini', 'controls.ini', 'bin\xinput1_4.dll') {
                 $o = Join-Path $velha $f; if (Test-Path $o) { Copy-Item $o (Join-Path $nova $f) -Force }
             }
 

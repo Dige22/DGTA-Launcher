@@ -26,10 +26,13 @@ O launcher usa sozinho a pasta `CNF-Larp-v*` mais nova que estiver em `C:\Jogos`
 ## Instalação
 
 1. Clique em **Code > Download ZIP** aqui no GitHub e extraia para `C:\Jogos\CNF-Launcher`.
-2. Copie os 2 arquivos da pasta `para-a-pasta-do-CNF` para dentro da pasta do CNF
-   (ao lado do `configure.cmd`):
+2. Copie tudo da pasta `para-a-pasta-do-CNF` para dentro da pasta do CNF
+   (ao lado do `configure.cmd`), mantendo a subpasta `bin`:
    - `series-s-nvidia.cmd`: abre o jogo como Series S na placa NVIDIA.
-   - `controle-f7.ps1`: atalhos do D-pad.
+   - `controle-f7.ps1`: atalhos do D-pad, mira por clique e mira de perto automática.
+   - `bin\xinput1_4.dll`: deixa o ajudante apertar o R3 do controle (mira de perto em primeira pessoa).
+     Ela só repassa o controle para a DLL do Windows e acrescenta o R3 quando o ajudante pede.
+     O código está em `xinput-r3` (compile com `compilar-xinput.ps1`). Para tirar, basta apagar o arquivo.
 3. Crie um atalho na área de trabalho para o `Abrir-Launcher.vbs` e, se quiser, use o `icone.ico` como ícone.
 4. Abra pelo atalho. As configurações e o histórico ficam em `C:\Jogos\CNF-Launcher\dados` (a pasta é criada sozinha).
 

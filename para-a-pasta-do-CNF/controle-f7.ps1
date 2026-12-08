@@ -1,4 +1,4 @@
-# Ajudante do CNF que roda junto com o jogo:
+﻿# Ajudante do CNF que roda junto com o jogo:
 #  1) Atalhos do controle: segurando L1 + R1, tocar 3x rapido no mesmo botao do D-pad aperta uma tecla.
 #       D-pad baixo = F7 (primeira pessoa), cima = F10 (menu do CNF), esquerda = Alt+Enter, direita = nada
 #     (segurar_lb_rb = 0 volta ao jeito antigo, so os toques no D-pad.)
@@ -55,6 +55,20 @@ public static class PadF7 {
         KeyUp(ent); System.Threading.Thread.Sleep(30);
         KeyUp(alt);
     }
+    // R3 de verdade no controle: a xinput1_4.dll do DGTA (em <CNF>\bin) le esta memoria compartilhada
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateFileMappingW(IntPtr file, IntPtr attr, uint prot, uint hi, uint lo, string name);
+    [DllImport("kernel32.dll")] static extern IntPtr MapViewOfFile(IntPtr map, uint access, uint hi, uint lo, UIntPtr bytes);
+    [DllImport("kernel32.dll")] public static extern ulong GetTickCount64();
+    static IntPtr extra;
+    public static bool AbrirPadExtra() {
+        IntPtr m = CreateFileMappingW(new IntPtr(-1), IntPtr.Zero, 0x04, 0, 8, "DGTA_PadExtra");
+        if (m == IntPtr.Zero) return false;
+        extra = MapViewOfFile(m, 0x0002, 0, 0, new UIntPtr(8));
+        return extra != IntPtr.Zero;
+    }
+    public static bool PadExtraOk { get { return extra != IntPtr.Zero; } }
+    public static bool Pad0Vivo { get { return vivo[0]; } }
+    public static void PedirR3(int ms) { if (extra != IntPtr.Zero) Marshal.WriteInt64(extra, (long)(GetTickCount64() + (ulong)ms)); }
     public static void PressKeyHold(byte vk, int ms) { KeyDown(vk); System.Threading.Thread.Sleep(ms); KeyUp(vk); }
     public static void PressKey(byte vk) {
         if (vk == 0) { PressAltEnter(); return; }
@@ -139,6 +153,12 @@ $fpArq = Get-PrimeiraPessoaArq
 $primeiraPessoa = $fpArq -eq 'on'
 Write-Aj "primeira pessoa no inicio (settings.ini): $fpArq"
 
+# R3 pelo controle: so funciona se a xinput1_4.dll do DGTA estiver em bin\ (o jogo carrega ela)
+$dllR3 = Test-Path (Join-Path $PSScriptRoot 'bin\xinput1_4.dll')
+$padExtra = $false
+if ($dllR3 -and $miraR3) { try { $padExtra = [PadF7]::AbrirPadExtra() } catch {} }
+Write-Aj "r3 pelo controle: dll=$dllR3 memoria=$padExtra"
+
 # Espera o jogo abrir (ate 3 minutos)
 $deadline = (Get-Date).AddMinutes(3)
 while (-not ($jogo = Get-Process larp -ErrorAction SilentlyContinue | Select-Object -First 1)) {
@@ -151,7 +171,7 @@ Write-Aj "jogo aberto (pid $pidJogo)"
 # Teclas que soltam a mira por clique: F, E (veiculo), Esc, P (pausa)
 $soltaMira = @(0x46, 0x45, 0x1B, 0x50)
 $mirando = $false; $direitoAntes = $false; $soltaAntes = $false; $f7Antes = $false
-$mirandoAntes = $false; $r3Em = [datetime]::MaxValue; $ultimoArq = Get-Date
+$mirandoAntes = $false; $r3NoControle = $false; $r3Em = [datetime]::MaxValue; $ultimoArq = Get-Date
 function Stop-Mira { if ($script:mirando) { [PadF7]::KeyUp([byte]$vkMira); $script:mirando = $false; Write-Aj 'mira por clique: fechou' } }
 $jaFoco = $false; $foraDesde = $null; $dentroDesde = $null; $joyAberto = [bool](Get-Process $joyNome -ErrorAction SilentlyContinue)
 function Open-Joy {
@@ -235,9 +255,15 @@ try {
             if ($mirandoAgora -and -not $mirandoAntes) {
                 Write-Aj ("comecou a mirar (clique=$mirando direito=$direito LT=$([PadF7]::LeftTrigger)) primeira pessoa=$primeiraPessoa")
                 if ($primeiraPessoa) { $r3Em = $agora.AddMilliseconds($r3Espera) }
+                # mirou pelo LT do controle: aperta o R3 do proprio controle (pela DLL); senao, a tecla do teclado
+                $r3NoControle = $padExtra -and [PadF7]::LeftTrigger -gt 60 -and -not $mirando -and -not $direito
             }
             if (-not $mirandoAgora) { $r3Em = [datetime]::MaxValue }
-            if ($agora -ge $r3Em) { [PadF7]::PressKeyHold([byte]$vkR3, $r3Segura); $r3Em = [datetime]::MaxValue; Write-Aj "R3 apertado (mira de perto, tecla segurada $r3Segura ms)" }
+            if ($agora -ge $r3Em) {
+                if ($r3NoControle) { [PadF7]::PedirR3($r3Segura); Write-Aj "R3 apertado no CONTROLE (pela DLL, $r3Segura ms)" }
+                else { [PadF7]::PressKeyHold([byte]$vkR3, $r3Segura); Write-Aj "R3 apertado pelo teclado (tecla segurada $r3Segura ms)" }
+                $r3Em = [datetime]::MaxValue
+            }
             $mirandoAntes = $mirandoAgora
         }
         Start-Sleep -Milliseconds 10
