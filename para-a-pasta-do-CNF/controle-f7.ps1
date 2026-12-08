@@ -111,13 +111,20 @@ if (Test-Path $ci) {
         if ($linha -match '^\s*look_behind\s*=\s*([^;#]+)') { $vkR3 = Get-Vk $matches[1] 0x43 }
     }
 }
-if (-not $binds.Count -and -not $mira -and -not $miraR3) { exit 0 }
+# JoyXoff: se o launcher fechou ele para jogar (deixa o caminho em joyxoff-reabrir.txt), abre quando o jogo
+# sai da frente (minimizado / Alt+Tab) e fecha quando o jogo volta.
+$joyMarca = Join-Path (Split-Path $PSScriptRoot) 'CNF-Launcher\dados\joyxoff-reabrir.txt'
+$joyExe = ''; $joyNome = $(if ($env:AJUDANTE_JOY_NOME) { $env:AJUDANTE_JOY_NOME } else { 'Joyxoff' })   # nome trocavel so para teste
+if (Test-Path $joyMarca) { try { $joyExe = (Get-Content $joyMarca -TotalCount 1 -Encoding UTF8).Trim() } catch {} }
+if ($joyExe -and -not (Test-Path $joyExe)) { $joyExe = '' }
+
+if (-not $binds.Count -and -not $mira -and -not $miraR3 -and -not $joyExe) { exit 0 }
 
 # Registro do que o ajudante faz (logs\ajudante.log, recomeca a cada partida) para entender problemas depois
 $logAj = Join-Path $PSScriptRoot 'logs\ajudante.log'
 try { New-Item -ItemType Directory -Force (Split-Path $logAj) | Out-Null; Set-Content $logAj '' -Encoding UTF8 } catch {}
 function Write-Aj([string]$t) { try { Add-Content $logAj ((Get-Date).ToString('HH:mm:ss.fff') + '  ' + $t) -Encoding UTF8 } catch {} }
-Write-Aj ("inicio: dpad=$($binds.Count) segurar_lb_rb=$exigeLbRb mira_clique=$mira mira_r3_1p=$miraR3 tecla_mira=0x{0:X2} tecla_r3=0x{1:X2}" -f $vkMira, $vkR3)
+Write-Aj ("inicio: joyxoff_auto=$([bool]$joyExe) dpad=$($binds.Count) segurar_lb_rb=$exigeLbRb mira_clique=$mira mira_r3_1p=$miraR3 tecla_mira=0x{0:X2} tecla_r3=0x{1:X2}" -f $vkMira, $vkR3)
 
 # Primeira pessoa: comeca com o valor salvo no settings.ini e acompanha o F7
 $settings = Join-Path $PSScriptRoot 'data\7952987A\settings.ini'
@@ -143,6 +150,18 @@ $soltaMira = @(0x46, 0x45, 0x1B, 0x50)
 $mirando = $false; $direitoAntes = $false; $soltaAntes = $false; $f7Antes = $false
 $mirandoAntes = $false; $r3Em = [datetime]::MaxValue; $ultimoArq = Get-Date
 function Stop-Mira { if ($script:mirando) { [PadF7]::KeyUp([byte]$vkMira); $script:mirando = $false; Write-Aj 'mira por clique: fechou' } }
+$jaFoco = $false; $foraDesde = $null; $dentroDesde = $null; $joyAberto = [bool](Get-Process $joyNome -ErrorAction SilentlyContinue)
+function Open-Joy {
+    if (-not (Get-Process $joyNome -ErrorAction SilentlyContinue)) {
+        try { Start-Process $joyExe -WorkingDirectory (Split-Path $joyExe); Write-Aj 'jogo saiu da frente: JoyXoff aberto' } catch { Write-Aj "nao abriu o JoyXoff: $_" }
+    }
+    $script:joyAberto = $true
+}
+function Close-Joy {
+    $j = Get-Process $joyNome -ErrorAction SilentlyContinue
+    if ($j) { try { $j | Stop-Process -Force -ErrorAction Stop; Write-Aj 'jogo voltou para a frente: JoyXoff fechado' } catch { Write-Aj "nao fechou o JoyXoff: $_" } }
+    $script:joyAberto = $false
+}
 function Switch-PrimeiraPessoa([string]$por) { $script:primeiraPessoa = -not $script:primeiraPessoa; Write-Aj "F7 ($por): primeira pessoa = $($script:primeiraPessoa)" }
 
 try {
@@ -151,6 +170,17 @@ try {
         [PadF7]::Poll()
         $bt = [PadF7]::Buttons
         $naJanela = [PadF7]::ForegroundPid() -eq $pidJogo
+
+        # 0) JoyXoff so fora do jogo (espera o jogo ter aparecido na frente uma vez, para nao abrir durante o carregamento)
+        if ($joyExe) {
+            if ($naJanela) {
+                $jaFoco = $true; $foraDesde = $null
+                if ($joyAberto) { if (-not $dentroDesde) { $dentroDesde = $agora } elseif (($agora - $dentroDesde).TotalMilliseconds -ge 600) { Close-Joy; $dentroDesde = $null } }
+            } else {
+                $dentroDesde = $null
+                if ($jaFoco -and -not $joyAberto) { if (-not $foraDesde) { $foraDesde = $agora } elseif (($agora - $foraDesde).TotalMilliseconds -ge 1500) { Open-Joy; $foraDesde = $null } }
+            }
+        }
 
         # 1) D-pad 3x (segurando L1 + R1)
         $ombrosOk = (-not $exigeLbRb) -or (($bt -band $ombros) -eq $ombros)

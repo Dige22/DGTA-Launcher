@@ -1369,7 +1369,7 @@ $ui.BtnJogar.Add_Click({
     $ui.OverlaySub.Text = "$fechados programa(s) fechados • liberou {0:N1} GB de RAM" -f $liberou
     Update-Tela
     $argumentos = '--jogo "{0}" --dados "{1}" --perfil {2} --modo {3} --lembrete {4} --controle {5} --reabrir "{6}"' -f `
-        $JogoDir, $Dados, $cfg.perfil, $modo, [int]$cfg.lembrete, $(if ($cfg.controle -or $script:atalhos.mira_clique -eq '1' -or $script:atalhos.mira_r3_1p -eq '1') { 1 } else { 0 }), $(if ($cfg.reabrir) { $Vbs } else { '' })
+        $JogoDir, $Dados, $cfg.perfil, $modo, [int]$cfg.lembrete, $(if ($cfg.controle -or $script:atalhos.mira_clique -eq '1' -or $script:atalhos.mira_r3_1p -eq '1' -or $joy) { 1 } else { 0 }), $(if ($cfg.reabrir) { $Vbs } else { '' })
     try { [void](Repair-TeclaMira) } catch {}
     Start-Process -FilePath $Vigia -ArgumentList $argumentos -WorkingDirectory $Raiz
 
