@@ -55,9 +55,10 @@ public static class PadF7 {
         KeyUp(ent); System.Threading.Thread.Sleep(30);
         KeyUp(alt);
     }
+    public static void PressKeyHold(byte vk, int ms) { KeyDown(vk); System.Threading.Thread.Sleep(ms); KeyUp(vk); }
     public static void PressKey(byte vk) {
         if (vk == 0) { PressAltEnter(); return; }
-        KeyDown(vk); System.Threading.Thread.Sleep(60); KeyUp(vk);
+        KeyDown(vk); System.Threading.Thread.Sleep(120); KeyUp(vk);
     }
 }
 '@
@@ -67,7 +68,7 @@ $teclas = @{ 'F7' = 0x76; 'F8' = 0x77; 'F9' = 0x78; 'F10' = 0x79; 'ALT+ENTER' = 
 
 # Configuracao
 $cfg = @{ cima = 'F10'; baixo = 'F7'; esquerda = 'ALT+ENTER'; direita = 'NADA'; toques = 3; janela_ms = 900
-    dpad = '1'; segurar_lb_rb = '1'; mira_clique = '0'; mira_r3_1p = '0' }
+    dpad = '1'; segurar_lb_rb = '1'; mira_clique = '0'; mira_r3_1p = '0'; r3_espera_ms = 450; r3_segura_ms = 180 }
 $ini = Join-Path $PSScriptRoot 'atalhos-controle.ini'
 if (Test-Path $ini) {
     foreach ($linha in Get-Content $ini) {
@@ -78,6 +79,8 @@ if (Test-Path $ini) {
 $toques = [math]::Max(2, [math]::Min(4, [int]$cfg.toques))
 $janelaMs = [math]::Max(400, [math]::Min(2000, [int]$cfg.janela_ms))
 $exigeLbRb = $cfg.segurar_lb_rb -ne '0'
+# R3 automatico: espera a arma subir e segura a tecla por mais de 2 quadros (o jogo roda a ~15-30 FPS)
+$r3Espera = [math]::Max(100, [math]::Min(1500, [int]$cfg.r3_espera_ms)); $r3Segura = [math]::Max(60, [math]::Min(500, [int]$cfg.r3_segura_ms))
 $ombros = [PadF7]::LB -bor [PadF7]::RB
 
 $botoes = [ordered]@{ cima = [PadF7]::DPAD_UP; baixo = [PadF7]::DPAD_DOWN; esquerda = [PadF7]::DPAD_LEFT; direita = [PadF7]::DPAD_RIGHT }
@@ -124,7 +127,7 @@ if (-not $binds.Count -and -not $mira -and -not $miraR3 -and -not $joyExe) { exi
 $logAj = Join-Path $PSScriptRoot 'logs\ajudante.log'
 try { New-Item -ItemType Directory -Force (Split-Path $logAj) | Out-Null; Set-Content $logAj '' -Encoding UTF8 } catch {}
 function Write-Aj([string]$t) { try { Add-Content $logAj ((Get-Date).ToString('HH:mm:ss.fff') + '  ' + $t) -Encoding UTF8 } catch {} }
-Write-Aj ("inicio: joyxoff_auto=$([bool]$joyExe) dpad=$($binds.Count) segurar_lb_rb=$exigeLbRb mira_clique=$mira mira_r3_1p=$miraR3 tecla_mira=0x{0:X2} tecla_r3=0x{1:X2}" -f $vkMira, $vkR3)
+Write-Aj ("r3: espera $r3Espera ms, segura $r3Segura ms"); Write-Aj ("inicio: joyxoff_auto=$([bool]$joyExe) dpad=$($binds.Count) segurar_lb_rb=$exigeLbRb mira_clique=$mira mira_r3_1p=$miraR3 tecla_mira=0x{0:X2} tecla_r3=0x{1:X2}" -f $vkMira, $vkR3)
 
 # Primeira pessoa: comeca com o valor salvo no settings.ini e acompanha o F7
 $settings = Join-Path $PSScriptRoot 'data\7952987A\settings.ini'
@@ -231,10 +234,10 @@ try {
             $mirandoAgora = $naJanela -and ($mirando -or $direito -or [PadF7]::Down($vkMira) -or [PadF7]::LeftTrigger -gt 60)
             if ($mirandoAgora -and -not $mirandoAntes) {
                 Write-Aj ("comecou a mirar (clique=$mirando direito=$direito LT=$([PadF7]::LeftTrigger)) primeira pessoa=$primeiraPessoa")
-                if ($primeiraPessoa) { $r3Em = $agora.AddMilliseconds(220) }
+                if ($primeiraPessoa) { $r3Em = $agora.AddMilliseconds($r3Espera) }
             }
             if (-not $mirandoAgora) { $r3Em = [datetime]::MaxValue }
-            if ($agora -ge $r3Em) { [PadF7]::PressKey([byte]$vkR3); $r3Em = [datetime]::MaxValue; Write-Aj 'R3 apertado (mira de perto)' }
+            if ($agora -ge $r3Em) { [PadF7]::PressKeyHold([byte]$vkR3, $r3Segura); $r3Em = [datetime]::MaxValue; Write-Aj "R3 apertado (mira de perto, tecla segurada $r3Segura ms)" }
             $mirandoAntes = $mirandoAgora
         }
         Start-Sleep -Milliseconds 10
