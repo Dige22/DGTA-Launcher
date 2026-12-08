@@ -17,7 +17,7 @@ $tmp = Join-Path $env:TEMP ('dgta-pacote-' + [guid]::NewGuid().ToString('N').Sub
 $dst = Join-Path $tmp 'CNF-Launcher'
 New-Item -ItemType Directory -Force $dst | Out-Null
 try {
-    Get-ChildItem $Raiz -File | Where-Object { $_.Name -notmatch '\.antes-|\.backup\.' -and $_.Extension -in '.ps1', '.vbs', '.ico', '.cmd', '.exe', '.cs', '.md' } |
+    Get-ChildItem $Raiz -File | Where-Object { $_.Name -notmatch '\.antes-|\.backup\.' -and $_.Extension -in '.ps1', '.vbs', '.ico', '.cmd', '.exe', '.cs', '.md', '.html' } |
         Copy-Item -Destination $dst
     foreach ($p in 'xinput-r3', 'para-a-pasta-do-CNF') {
         if (Test-Path (Join-Path $Raiz $p)) { Copy-Item (Join-Path $Raiz $p) $dst -Recurse }
@@ -38,6 +38,8 @@ DGTA LAUNCHER - como instalar
 Este pacote tem o DGTA Launcher e o CNF $versaoCnf (LarpCity, github.com/larpcity/larp).
 O JOGO NAO VEM AQUI: voce precisa ter os arquivos do GTA VI de Xbox numa pasta
 (a pasta que tem o game_scarlett_master.exe), por exemplo C:\Jogos\GTA6.Xbox.v1.0.2.1
+
+GUIA COMPLETO COM IMAGENS: abra o COMO-INSTALAR.html (dois cliques).
 
 1. Extraia este zip dentro de C:\Jogos (crie a pasta se nao existir).
    Tem que ficar assim: C:\Jogos\CNF-Launcher\Abrir-Launcher.vbs

@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DGTA Launcher — como instalar</title>
+<style>
+  :root {
+    --fundo: #120a1f; --card: #1c1230; --card2: #241739; --linha: #3a2a55;
+    --texto: #ece6f5; --suave: #a99bbe; --rosa: #ff2e88; --laranja: #ff9a3d;
+    --verde: #3ddc84; --amarelo: #ffb86b; --vermelho: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--fundo); color: var(--texto); font: 16px/1.6 "Segoe UI", system-ui, sans-serif; }
+  .topo { background: linear-gradient(135deg, #2a0f3d, #120a1f 60%); border-bottom: 1px solid var(--linha); padding: 48px 20px 36px; }
+  .topo .in, main { max-width: 860px; margin: 0 auto; }
+  .marca { font-weight: 800; letter-spacing: .08em; font-size: 13px; color: var(--suave); }
+  h1 { font-size: 40px; line-height: 1.15; margin: 8px 0 12px; }
+  h1 span { background: linear-gradient(90deg, var(--rosa), var(--laranja)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .topo p { color: var(--suave); max-width: 640px; margin: 0; font-size: 17px; }
+  main { padding: 28px 20px 80px; }
+  nav.indice { background: var(--card); border: 1px solid var(--linha); border-radius: 14px; padding: 18px 22px; margin-bottom: 28px; }
+  nav.indice b { display: block; font-size: 12px; letter-spacing: .1em; color: var(--suave); margin-bottom: 8px; }
+  nav.indice ol { margin: 0; padding-left: 22px; columns: 2; column-gap: 32px; }
+  nav.indice a { color: var(--texto); text-decoration: none; }
+  nav.indice a:hover { color: var(--rosa); }
+  section { background: var(--card); border: 1px solid var(--linha); border-radius: 16px; padding: 26px 28px; margin-bottom: 22px; }
+  section h2 { margin: 0 0 6px; font-size: 24px; display: flex; align-items: center; gap: 12px; }
+  .num { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 17px; font-weight: 800;
+         background: linear-gradient(135deg, var(--rosa), var(--laranja)); color: #fff; }
+  .sub { color: var(--suave); margin: 0 0 16px; }
+  h3 { font-size: 17px; margin: 22px 0 6px; }
+  ol.passos, ul { padding-left: 22px; margin: 8px 0; }
+  ol.passos li, ul li { margin: 6px 0; }
+  code, .cam { font-family: Consolas, "Cascadia Mono", monospace; background: #0d0717; border: 1px solid var(--linha); border-radius: 6px; padding: 1px 7px; font-size: 14.5px; color: #ffd1e6; white-space: nowrap; }
+  .tecla { display: inline-block; font-family: Consolas, monospace; font-size: 13.5px; font-weight: 700; min-width: 26px; text-align: center;
+           padding: 1px 8px; border-radius: 6px; background: var(--card2); border: 1px solid #5a4680; border-bottom-width: 3px; }
+  .botao { display: inline-block; font-weight: 700; font-size: 14px; padding: 2px 12px; border-radius: 8px; background: var(--card2); border: 1px solid #5a4680; }
+  .botao.jogar { background: linear-gradient(90deg, var(--rosa), var(--laranja)); border-color: transparent; color: #fff; }
+  pre.arvore { background: #0d0717; border: 1px solid var(--linha); border-radius: 12px; padding: 16px 18px; overflow-x: auto;
+               font: 14.5px/1.55 Consolas, "Cascadia Mono", monospace; color: #d9cfea; margin: 12px 0; }
+  pre.arvore .p { color: var(--laranja); font-weight: 700; }
+  pre.arvore .c { color: #7f7196; }
+  pre.arvore .ok { color: var(--verde); }
+  pre.arvore .x { color: var(--vermelho); }
+  .aviso { border-radius: 12px; padding: 12px 16px; margin: 14px 0; border-left: 4px solid; background: #ffffff08; }
+  .aviso b:first-child { display: block; margin-bottom: 2px; }
+  .aviso.dica { border-color: var(--verde); }
+  .aviso.atencao { border-color: var(--amarelo); }
+  .aviso.perigo { border-color: var(--vermelho); }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 15px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+  th { color: var(--suave); font-weight: 600; font-size: 13px; letter-spacing: .04em; }
+  .ok { color: var(--verde); font-weight: 700; }
+  .grade { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .mini { background: var(--card2); border: 1px solid var(--linha); border-radius: 12px; padding: 14px 16px; }
+  .mini b { display: block; margin-bottom: 4px; }
+  details { background: var(--card2); border: 1px solid var(--linha); border-radius: 12px; padding: 12px 16px; margin: 10px 0; }
+  details summary { cursor: pointer; font-weight: 700; }
+  details[open] summary { margin-bottom: 6px; }
+  .check { list-style: none; padding: 0; }
+  .check li { padding-left: 30px; position: relative; margin: 8px 0; }
+  .check li::before { content: ""; position: absolute; left: 0; top: 3px; width: 18px; height: 18px; border: 2px solid #5a4680; border-radius: 5px; }
+  footer { color: var(--suave); text-align: center; font-size: 13px; }
+  @media (max-width: 680px) { h1 { font-size: 30px; } nav.indice ol { columns: 1; } .grade { grid-template-columns: 1fr; } section { padding: 20px; } }
+  @media print { body { background: #fff; color: #000; } section, nav.indice, .mini, details { background: #fff; border-color: #ccc; } .topo { background: #fff; } }
+</style>
+</head>
+<body>
+
+<header class="topo">
+  <div class="in">
+    <div class="marca">DGTA LAUNCHER</div>
+    <h1>Como instalar e jogar o <span>GTA VI no PC</span></h1>
+    <p>Passo a passo completo, do zero: onde colocar a pasta do jogo, como instalar o launcher e o CNF, e como deixar tudo rodando liso. Leva uns 15 minutos de cliques, mais a primeira abertura (que demora).</p>
+  </div>
+</header>
+
+<main>
+
+<nav class="indice">
+  <b>NESTE GUIA</b>
+  <ol>
+    <li><a href="#antes">Antes de começar</a></li>
+    <li><a href="#pastas">Onde fica cada coisa</a></li>
+    <li><a href="#jogo">A pasta do jogo</a></li>
+    <li><a href="#launcher">Extrair o launcher</a></li>
+    <li><a href="#abrir">Abrir o launcher</a></li>
+    <li><a href="#cnf">Instalar o CNF</a></li>
+    <li><a href="#memoria">Memória virtual (evita crash)</a></li>
+    <li><a href="#primeira">A primeira vez que joga</a></li>
+    <li><a href="#graficos">Gráficos recomendados</a></li>
+    <li><a href="#controles">Controles e atalhos</a></li>
+    <li><a href="#problemas">Se der problema</a></li>
+    <li><a href="#resumo">Checklist final</a></li>
+  </ol>
+</nav>
+
+<!-- 1 -->
+<section id="antes">
+  <h2><span class="num">1</span> Antes de começar</h2>
+  <p class="sub">Confira se o seu PC dá conta e se você tem tudo em mãos.</p>
+  <table>
+    <tr><th>O QUE PRECISA</th><th>DETALHE</th></tr>
+    <tr><td><b>Windows 10 ou 11</b></td><td>64 bits.</td></tr>
+    <tr><td><b>Placa de vídeo NVIDIA</b></td><td>Com 6 GB de memória ou mais (RTX 3050/4050 para cima). O launcher é feito para NVIDIA.</td></tr>
+    <tr><td><b>16 GB de RAM</b></td><td>Menos que isso o jogo fecha sozinho.</td></tr>
+    <tr><td><b>Espaço no disco</b></td><td>Uns <b>210 GB</b> para o jogo + <b>20 GB</b> para o CNF e o cache de shaders + <b>20 GB</b> livres no C: para a memória virtual. De preferência <b>SSD</b>: em HD o jogo trava muito.</td></tr>
+    <tr><td><b>Os arquivos do jogo</b></td><td>A pasta do GTA VI de Xbox (tem o arquivo <code>game_scarlett_master.exe</code> dentro). <b>O jogo não vem no pacote</b>: você precisa ter a sua cópia.</td></tr>
+    <tr><td><b>O pacote do launcher</b></td><td>O arquivo <code>DGTA-Launcher-para-amigo.zip</code> (uns 128 MB). Ele já traz o launcher e o CNF juntos.</td></tr>
+  </table>
+  <div class="aviso dica"><b>Controle</b>Controle de Xbox (ou compatível) funciona direto. Teclado e mouse também.</div>
+</section>
+
+<!-- 2 -->
+<section id="pastas">
+  <h2><span class="num">2</span> Onde fica cada coisa</h2>
+  <p class="sub">Esse é o jeito final que tudo vai ficar no seu PC. Guarde essa imagem na cabeça.</p>
+<pre class="arvore"><span class="p">C:\Jogos\</span>
+├── <span class="p">GTA6.Xbox.v1.0.2.1\</span>        <span class="c">← o JOGO (a sua pasta, uns 210 GB)</span>
+│     ├── game_scarlett_master.exe   <span class="c">← tem que ter este arquivo aqui</span>
+│     ├── levels.rpf, audio.rpf, anim.rpf ...
+│     └── ...
+│
+├── <span class="p">CNF-Launcher\</span>              <span class="c">← o LAUNCHER (você extrai o zip aqui)</span>
+│     ├── Abrir-Launcher.vbs        <span class="c">← é isso que abre o launcher</span>
+│     ├── COMO-INSTALAR.html        <span class="c">← este guia</span>
+│     ├── cnf\                      <span class="c">← o zip do CNF que veio junto</span>
+│     └── ...
+│
+└── <span class="p">CNF-Larp-v1.2.4\</span>           <span class="c">← o CNF (o launcher cria sozinho no passo 6)</span>
+      ├── bin\larp.exe
+      ├── data\                     <span class="c">← seus SAVES ficam aqui</span>
+      └── cache\                    <span class="c">← shaders (cresce uns 9 GB)</span></pre>
+  <div class="aviso atencao"><b>Os nomes importam</b>O launcher procura o CNF em <code>C:\Jogos</code>. Por isso a pasta <code>CNF-Launcher</code> tem que ficar <b>exatamente</b> em <code>C:\Jogos\CNF-Launcher</code>. A pasta do jogo pode ter outro nome ou ficar em outro disco, mas o mais simples é deixar como no desenho.</div>
+</section>
+
+<!-- 3 -->
+<section id="jogo">
+  <h2><span class="num">3</span> A pasta do jogo</h2>
+  <p class="sub">Coloque a sua pasta do GTA VI no lugar certo antes de tudo.</p>
+  <ol class="passos">
+    <li>Abra o <b>Explorador de Arquivos</b> e entre no disco <code>C:</code>.</li>
+    <li>Se não existir, crie a pasta <code>Jogos</code> (botão direito &gt; Novo &gt; Pasta). Fica <code>C:\Jogos</code>.</li>
+    <li>Mova ou copie a sua pasta do jogo para dentro dela. Exemplo: <code>C:\Jogos\GTA6.Xbox.v1.0.2.1</code>.</li>
+    <li>Entre na pasta e confira: o arquivo <code>game_scarlett_master.exe</code> tem que estar <b>direto ali dentro</b>, não numa subpasta.</li>
+  </ol>
+  <h3>Certo e errado</h3>
+<pre class="arvore"><span class="ok">✔ CERTO</span>
+C:\Jogos\GTA6.Xbox.v1.0.2.1\game_scarlett_master.exe
+
+<span class="x">✘ ERRADO (pasta dentro de pasta)</span>
+C:\Jogos\GTA6.Xbox.v1.0.2.1\GTA6.Xbox.v1.0.2.1\game_scarlett_master.exe
+<span class="c">   → nesse caso, escolha a pasta de DENTRO no passo 6</span>
+
+<span class="x">✘ ERRADO (jogo dentro da pasta do launcher ou do CNF)</span>
+C:\Jogos\CNF-Launcher\GTA6...\
+C:\Jogos\CNF-Larp-v1.2.4\GTA6...\</pre>
+  <div class="aviso dica"><b>Jogo em outro disco?</b>Pode deixar em <code>D:\Jogos\GTA6...</code> por exemplo (de preferência um SSD). Só o launcher precisa ficar no <code>C:\Jogos</code>. No passo 6 você escolhe onde o jogo está.</div>
+  <div class="aviso perigo"><b>Não mexa nos arquivos do jogo</b>Não renomeie, não apague e não coloque nada dentro da pasta do jogo. O CNF só lê ela.</div>
+</section>
+
+<!-- 4 -->
+<section id="launcher">
+  <h2><span class="num">4</span> Extrair o launcher</h2>
+  <p class="sub">O zip traz o launcher e o CNF. É só extrair no lugar certo.</p>
+  <ol class="passos">
+    <li><b>Antes de extrair, desbloqueie o zip</b> (o Windows bloqueia arquivos que vieram da internet ou do WhatsApp):<br>
+      botão direito em <code>DGTA-Launcher-para-amigo.zip</code> &gt; <b>Propriedades</b> &gt; lá embaixo marque <b>Desbloquear</b> &gt; <b>OK</b>.<br>
+      <span style="color:var(--suave)">(Se não aparecer a opção Desbloquear, tudo bem: já está liberado.)</span></li>
+    <li>Botão direito no zip &gt; <b>Extrair Tudo...</b></li>
+    <li>No campo do destino, apague o que estiver escrito e coloque só: <code>C:\Jogos</code> &gt; <b>Extrair</b>.</li>
+    <li>Confira que ficou assim: <code>C:\Jogos\CNF-Launcher\Abrir-Launcher.vbs</code></li>
+  </ol>
+<pre class="arvore"><span class="ok">✔ CERTO</span>   C:\Jogos\CNF-Launcher\Abrir-Launcher.vbs
+<span class="x">✘ ERRADO</span>  C:\Jogos\DGTA-Launcher-para-amigo\CNF-Launcher\Abrir-Launcher.vbs
+<span class="c">          → se ficou assim, mova a pasta CNF-Launcher para C:\Jogos</span></pre>
+</section>
+
+<!-- 5 -->
+<section id="abrir">
+  <h2><span class="num">5</span> Abrir o launcher</h2>
+  <ol class="passos">
+    <li>Dê dois cliques em <code>C:\Jogos\CNF-Launcher\Abrir-Launcher.vbs</code>.</li>
+    <li>Se o Windows mostrar <b>"O Windows protegeu o computador"</b>: clique em <b>Mais informações</b> &gt; <b>Executar assim mesmo</b>.</li>
+    <li>Abre a janela do <b>DGTA Launcher</b>. Como ainda não tem o CNF, ele avisa: <i>"O CNF ainda não está instalado"</i>. Normal, é o próximo passo.</li>
+  </ol>
+  <div class="aviso dica"><b>Atalho</b>Depois do passo 6 aparece um atalho <b>DGTA Launcher</b> na sua área de trabalho. Dali pra frente é só usar ele. Se quiser, clique com o botão direito nele &gt; <b>Mostrar mais opções</b> &gt; <b>Fixar na barra de tarefas</b>.</div>
+</section>
+
+<!-- 6 -->
+<section id="cnf">
+  <h2><span class="num">6</span> Instalar o CNF</h2>
+  <p class="sub">O CNF é o programa que roda o jogo de Xbox no PC. O launcher instala sozinho, usando o que veio no zip.</p>
+  <ol class="passos">
+    <li>No launcher, clique em <span class="botao">Atualizações</span> (no alto, à direita). Ou clique no aviso que apareceu.</li>
+    <li>Na parte <b>CNF</b>, clique em <span class="botao jogar">Instalar</span>.</li>
+    <li>Abre uma janela para escolher pasta: escolha <b>a pasta do jogo</b> (a que tem o <code>game_scarlett_master.exe</code>), por exemplo <code>C:\Jogos\GTA6.Xbox.v1.0.2.1</code> &gt; <b>OK</b>.</li>
+    <li>Ele mostra um resumo (pasta do jogo e versão do CNF). Clique em <b>Sim</b>.</li>
+    <li>Espere a barra terminar (1 ou 2 minutos). No fim aparece <i>"CNF v1.2.4 instalado!"</i>.</li>
+  </ol>
+  <div class="aviso atencao"><b>"Essa pasta não tem o game_scarlett_master.exe"</b>Você escolheu a pasta errada. Volte no passo 3 e veja onde o arquivo está de verdade.</div>
+  <p>Pronto: o launcher criou <code>C:\Jogos\CNF-Larp-v1.2.4</code>, guardou onde está o seu jogo, configurou a placa NVIDIA e colocou os ajudantes do controle.</p>
+</section>
+
+<!-- 7 -->
+<section id="memoria">
+  <h2><span class="num">7</span> Memória virtual (evita o jogo fechar sozinho)</h2>
+  <p class="sub">Faça uma vez só. É o ajuste que mais evita crash.</p>
+  <ol class="passos">
+    <li>No launcher, clique em <span class="botao">Gráficos</span>.</li>
+    <li>Role até o fim, em <b>Memória virtual do Windows</b>.</li>
+    <li>Se estiver em vermelho (<i>"Não ajustado"</i>), clique em <span class="botao">Ajustar (pede administrador)</span> &gt; <b>Sim</b>.</li>
+    <li>O Windows pergunta se pode fazer alterações: clique em <b>Sim</b>.</li>
+    <li><b>Reinicie o PC.</b> Depois disso, a linha fica verde: <i>"Ativo: fixo em 16 a 20 GB"</i>.</li>
+  </ol>
+  <div class="aviso dica"><b>Por quê?</b>Quando o Windows aumenta a memória virtual no meio do jogo, o CNF cai. Deixando fixo em 16–20 GB isso para de acontecer. Usa até 20 GB do disco C:.</div>
+</section>
+
+<!-- 8 -->
+<section id="primeira">
+  <h2><span class="num">8</span> A primeira vez que joga</h2>
+  <ol class="passos">
+    <li>Feche programas pesados (navegador com muitas abas, Discord com vídeo...).</li>
+    <li>No launcher, clique em <span class="botao jogar">JOGAR</span>. Ele limpa a RAM e abre o jogo.</li>
+    <li><b>Na primeira vez o jogo compila os shaders.</b> Fica na tela inicial com uma barra de progresso no alto. <b>Pode levar de 30 a 60 minutos.</b></li>
+    <li><b>Não feche no meio.</b> Deixe terminar uma vez: nas próximas abre rápido.</li>
+    <li>Quando terminar e aparecer a tela cinza, aperte <span class="tecla">Enter</span> (ou <span class="tecla">A</span> / <span class="tecla">Start</span> no controle).</li>
+  </ol>
+  <div class="aviso atencao"><b>Vai travar um pouco no começo</b>Nos primeiros minutos andando pelo mapa o jogo ainda está carregando coisas e dá umas engasgadas. Melhora depois.</div>
+  <div class="aviso dica"><b>Depois de jogar</b>Quando você fecha o jogo, o launcher volta e mostra quanto tempo jogou e o FPS médio. O histórico fica na tela inicial.</div>
+</section>
+
+<!-- 9 -->
+<section id="graficos">
+  <h2><span class="num">9</span> Gráficos recomendados</h2>
+  <p class="sub">Em <span class="botao">Gráficos</span> no launcher. Escolha, clique em <span class="botao jogar">Salvar</span>, e vale na próxima vez que o jogo abrir.</p>
+  <p>O jeito fácil: clique em <span class="botao">Voltar ao padrão</span> e depois em <span class="botao jogar">Salvar</span>. Fica assim (o que rodou melhor numa RTX 4050 de 6 GB):</p>
+  <table>
+    <tr><th>OPÇÃO</th><th>RECOMENDADO</th><th>POR QUÊ</th></tr>
+    <tr><td>Frame gen</td><td class="ok">Desligado</td><td>Parece mais fluido mas não aumenta o FPS de verdade e deixa a câmera estranha. Teste ligado depois, se quiser.</td></tr>
+    <tr><td>Upscaler</td><td class="ok">DLSS</td><td>Melhor qualidade em NVIDIA.</td></tr>
+    <tr><td>Qualidade do DLSS</td><td class="ok">Desempenho</td><td>Mais FPS.</td></tr>
+    <tr><td>Texturas</td><td class="ok">1 nível abaixo</td><td>Evita estourar a memória da placa.</td></tr>
+    <tr><td>NVIDIA Reflex</td><td class="ok">Ligado</td><td>Menos atraso no controle.</td></tr>
+    <tr><td>Desfoque de movimento</td><td class="ok">Desligado</td><td>Menos borrão ao girar a câmera.</td></tr>
+    <tr><td>Limite de FPS</td><td class="ok">30</td><td>O próprio jogo é feito para 30.</td></tr>
+    <tr><td>Memória da placa (VRAM)</td><td class="ok">3,3 GB</td><td>Para placa de 6 GB. Se a sua tiver 8 GB ou mais, pode usar 3,6 GB ou "Do jogo".</td></tr>
+  </table>
+  <div class="aviso dica"><b>Com o jogo aberto</b>Dá para mudar tudo isso dentro do jogo apertando <span class="tecla">F10</span>.</div>
+</section>
+
+<!-- 10 -->
+<section id="controles">
+  <h2><span class="num">10</span> Controles e atalhos</h2>
+  <div class="grade">
+    <div class="mini"><b>Teclado</b>
+      <span class="tecla">F10</span> menu de opções do CNF<br>
+      <span class="tecla">F9</span> painel de desempenho (FPS, memória)<br>
+      <span class="tecla">F7</span> primeira pessoa<br>
+      <span class="tecla">Alt</span>+<span class="tecla">Enter</span> tela cheia / janela
+    </div>
+    <div class="mini"><b>Controle (segure L1 + R1 e toque 3x no D-pad)</b>
+      <b style="display:inline">↑</b> menu do CNF (F10)<br>
+      <b style="display:inline">↓</b> primeira pessoa (F7)<br>
+      <b style="display:inline">←</b> tela cheia / janela<br>
+      <b style="display:inline">→</b> livre: você escolhe em Controles (ex.: painel F9)
+    </div>
+  </div>
+  <h3>Opções em <span class="botao">Controles</span> no launcher</h3>
+  <ul>
+    <li><b>Modo de controle:</b> Automático (controle e teclado juntos), só Controle, ou só Teclado e mouse.</li>
+    <li><b>Mira por clique:</b> clica uma vez com o botão direito do mouse para mirar, clica de novo para soltar (em vez de segurar).</li>
+    <li><b>Mira de perto em 1ª pessoa:</b> ao mirar em primeira pessoa, ele já aperta o R3 sozinho para a mira mais próxima.</li>
+    <li><b>Atalhos do D-pad:</b> liga/desliga e escolhe o que cada direção faz.</li>
+  </ul>
+  <div class="aviso atencao"><b>Usa JoyXoff ou programa parecido?</b>Deixe ligada a opção <b>Fechar JoyXoff no jogo</b> (tela inicial do launcher). Ele fecha durante o jogo (senão o controle aperta tudo dobrado) e abre de novo quando você minimiza ou sai.</div>
+</section>
+
+<!-- 11 -->
+<section id="problemas">
+  <h2><span class="num">11</span> Se der problema</h2>
+  <details><summary>Nada acontece ao abrir o Abrir-Launcher.vbs</summary>
+    O Windows bloqueou os arquivos. Feche, apague a pasta <code>C:\Jogos\CNF-Launcher</code>, desbloqueie o zip (passo 4, item 1) e extraia de novo.
+  </details>
+  <details><summary>O jogo está muito lento / parece usar a placa errada</summary>
+    Windows: <b>Configurações &gt; Sistema &gt; Tela &gt; Elementos gráficos</b> &gt; <b>Procurar</b> &gt; escolha <code>C:\Jogos\CNF-Larp-v1.2.4\bin\larp.exe</code> &gt; <b>Opções</b> &gt; <b>Alto desempenho</b> (a NVIDIA) &gt; Salvar.
+    Ligue o notebook na tomada: na bateria a placa fica fraca.
+  </details>
+  <details><summary>O jogo fecha sozinho do nada</summary>
+    Faça o passo 7 (memória virtual) e reinicie o PC. Feche o navegador e outros programas antes de jogar. Se continuar, em Gráficos baixe a <b>Memória da placa</b> para 3 GB e as <b>Texturas</b> para 2 níveis abaixo.
+  </details>
+  <details><summary>Travadas longas (o jogo congela uns segundos)</summary>
+    É a memória da placa enchendo. Em Gráficos: <b>Texturas</b> 1 ou 2 níveis abaixo e <b>Memória da placa</b> 3 GB. Aperte <span class="tecla">F9</span> no jogo para ver a linha VRAM.
+  </details>
+  <details><summary>Ficou parado na tela inicial com uma barra no alto</summary>
+    É a compilação dos shaders da primeira vez (passo 8). Espere, pode levar até 1 hora.
+  </details>
+  <details><summary>O controle não funciona ou aperta botões sozinho</summary>
+    Em Controles, deixe o modo em <b>Automático</b> ou <b>Controle</b>. Se usa JoyXoff/DS4Windows, deixe <b>Fechar JoyXoff no jogo</b> ligado.
+  </details>
+  <details><summary>Atualizações do CNF</summary>
+    O launcher procura versões novas sozinho e avisa com uma bolinha verde em <span class="botao">Atualizações</span>. Ele pode até baixar sozinho, mas instalar é sempre você que clica. A versão nova vai para uma pasta nova levando seus saves e o cache; a antiga fica guardada até você apagar.
+  </details>
+  <div class="aviso perigo"><b>Nunca apague</b>As pastas <code>data</code> (seus saves) e <code>cache</code> dentro de <code>C:\Jogos\CNF-Larp-v1.2.4</code>.</div>
+</section>
+
+<!-- 12 -->
+<section id="resumo">
+  <h2><span class="num">12</span> Checklist final</h2>
+  <ul class="check">
+    <li>Pasta do jogo em <code>C:\Jogos\GTA6.Xbox.v1.0.2.1</code>, com o <code>game_scarlett_master.exe</code> direto dentro.</li>
+    <li>Zip desbloqueado e extraído: existe <code>C:\Jogos\CNF-Launcher\Abrir-Launcher.vbs</code>.</li>
+    <li>Launcher aberto &gt; Atualizações &gt; Instalar &gt; escolhi a pasta do jogo &gt; "CNF instalado!".</li>
+    <li>Gráficos &gt; Memória virtual verde (ajustei e reiniciei o PC).</li>
+    <li>Gráficos &gt; Voltar ao padrão &gt; Salvar.</li>
+    <li>JOGAR &gt; esperei os shaders compilarem sem fechar.</li>
+  </ul>
+  <p style="margin-bottom:0">Bom jogo! 🎮</p>
+</section>
+
+<footer>DGTA Launcher · CNF por LarpCity (github.com/larpcity/larp) · O jogo não acompanha este pacote.</footer>
+</main>
+</body>
+</html>
