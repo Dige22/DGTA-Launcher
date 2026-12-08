@@ -76,7 +76,7 @@ $AcoesTeclado = [ordered]@{
 }
 
 # ---------- Configuracao ----------
-$cfg = @{ modo = 1; perfil = 'series-s-nvidia'; lembrete = 120; reabrir = $true; controle = $true; fundo = ''; auto_baixar = $true; ultima_busca = '' }
+$cfg = @{ modo = 1; perfil = 'series-s-nvidia'; lembrete = 120; reabrir = $true; controle = $true; fundo = ''; auto_baixar = $true; ultima_busca = ''; janelona = $true }
 if (Test-Path $CfgFile) {
     try {
         $lido = Get-Content $CfgFile -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -305,7 +305,8 @@ function Format-Quando([datetime]$d) {
     </Style>
   </Window.Resources>
 
-  <Grid>
+  <Viewbox x:Name="Escala" Stretch="Uniform">
+  <Grid x:Name="Raiz" Width="1198" Height="818">
     <Image x:Name="Fundo" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"/>
     <Rectangle>
       <Rectangle.Fill>
@@ -362,6 +363,9 @@ function Format-Quando([datetime]$d) {
           <Button x:Name="BtnFundo" Style="{StaticResource Link}" Content="Trocar fundo"/>
           <Button x:Name="BtnMin" Style="{StaticResource Link}" Margin="12,0,0,0" FontSize="14" Width="40">
             <TextBlock Text="&#xE921;" FontFamily="Segoe MDL2 Assets" FontSize="11" HorizontalAlignment="Center"/>
+          </Button>
+          <Button x:Name="BtnMax" Style="{StaticResource Link}" Width="40">
+            <TextBlock x:Name="IcoMax" Text="&#xE922;" FontFamily="Segoe MDL2 Assets" FontSize="11" HorizontalAlignment="Center"/>
           </Button>
           <Button x:Name="BtnFechar" Style="{StaticResource Link}" Width="40">
             <TextBlock Text="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="11" HorizontalAlignment="Center"/>
@@ -752,6 +756,7 @@ function Format-Quando([datetime]$d) {
       </Border>
     </Grid>
   </Grid>
+  </Viewbox>
 </Window>
 '@
 $janela = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
@@ -1376,7 +1381,36 @@ $ui.BtnJogar.Add_Click({
 })
 
 # ---------- Cabecalho ----------
-$ui.Cabecalho.Add_MouseLeftButtonDown({ $janela.DragMove() })
+# "Janelona": ocupa a area de trabalho (sem cobrir a barra de tarefas, para o JoyXoff continuar funcionando).
+# O conteudo esta num Viewbox, entao se ajusta a qualquer tamanho de tela.
+function Set-Janelona([bool]$grande) {
+    $wa = [Windows.SystemParameters]::WorkArea
+    $janela.WindowState = 'Normal'
+    if ($grande) { $w = $wa.Width; $h = $wa.Height }
+    else {
+        $s = [math]::Min(1.0, [math]::Min(0.85 * $wa.Width / 1200, 0.85 * $wa.Height / 820))
+        $w = [math]::Round(1200 * $s); $h = [math]::Round(820 * $s)
+    }
+    $janela.Width = $w; $janela.Height = $h
+    $janela.Left = $wa.Left + ($wa.Width - $w) / 2; $janela.Top = $wa.Top + ($wa.Height - $h) / 2
+    $ui.IcoMax.Text = $(if ($grande) { [string][char]0xE923 } else { [string][char]0xE922 })
+    $ui.BtnMax.ToolTip = $(if ($grande) { 'Janela menor' } else { 'Janela grande (ocupa a tela)' })
+    $script:janelona = $grande
+}
+$ui.Cabecalho.Add_MouseLeftButtonDown({
+    param($s, $e)
+    if ($e.ClickCount -eq 2) { $cfg.janelona = -not $script:janelona; Set-Janelona $cfg.janelona; Save-Config; return }
+    if (-not $script:janelona) { $janela.DragMove() }
+})
+$ui.BtnMax.Add_Click({ $cfg.janelona = -not $script:janelona; Set-Janelona $cfg.janelona; Save-Config })
+# O desenho e de 1198x818; numa janela de outro formato, estica a largura (ou altura) para preencher sem faixas pretas.
+$janela.Add_SizeChanged({
+    $aw = $janela.ActualWidth - 2; $ah = $janela.ActualHeight - 2
+    if ($aw -le 0 -or $ah -le 0) { return }
+    $a = $aw / $ah
+    $ui.Raiz.Width = [math]::Max(1198, 818 * $a); $ui.Raiz.Height = [math]::Max(818, 1198 / $a)
+})
+if (-not $Captura) { $janela.WindowStartupLocation = 'Manual'; Set-Janelona ([bool]$cfg.janelona) }
 $ui.BtnFechar.Add_Click({ $janela.Close() })
 $ui.BtnMin.Add_Click({ $janela.WindowState = 'Minimized' })
 $ui.BtnPasta.Add_Click({ Start-Process explorer.exe $JogoDir })
