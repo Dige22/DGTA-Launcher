@@ -32,6 +32,11 @@ com o launcher, o zip do CNF da pasta `cnf\` e um `LEIA-ME.txt`. Suas configura�
 
 ## Instalação
 
+**Jeito fácil:** baixe o `DGTA-Launcher-Instalador.exe` deste repositório e dê dois cliques. Ele instala o launcher em `C:\Jogos\CNF-Launcher`, cria os atalhos e, se não tiver CNF, instala o CNF (usa o `larp-vX.Y.Z-windows-FULL.zip` que estiver na mesma pasta do instalador, ou baixa do GitHub da LarpCity). Também oferece ajustar a memória virtual.
+O código do instalador está em `instalador\` (compile com `instalador\compilar-instalador.ps1`). O guia completo para quem vai instalar é o `COMO-INSTALAR.html`.
+
+**Jeito manual:**
+
 1. Clique em **Code > Download ZIP** aqui no GitHub e extraia para `C:\Jogos\CNF-Launcher`.
 2. Copie tudo da pasta `para-a-pasta-do-CNF` para dentro da pasta do CNF
    (ao lado do `configure.cmd`), mantendo a subpasta `bin`:

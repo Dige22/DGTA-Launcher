@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DGTA Launcher — como instalar</title>
+<meta name="claude:search" content="Guia passo a passo, em português, para instalar o DGTA Launcher e o CNF e jogar o GTA VI de Xbox no PC. Mostra onde deixar a pasta do jogo, como extrair o launcher, instalar o CNF, ajustar a memória virtual, gráficos recomendados, controles e soluções de problemas. Página escura com seções numeradas, desenhos de pastas e checklist.">
+
 <style>
   :root {
     --fundo: #120a1f; --card: #1c1230; --card2: #241739; --linha: #3a2a55;
@@ -73,7 +75,7 @@
   <div class="in">
     <div class="marca">DGTA LAUNCHER</div>
     <h1>Como instalar e jogar o <span>GTA VI no PC</span></h1>
-    <p>Passo a passo completo, do zero: onde colocar a pasta do jogo, como instalar o launcher e o CNF, e como deixar tudo rodando liso. Leva uns 15 minutos de cliques, mais a primeira abertura (que demora).</p>
+    <p>Passo a passo completo, do zero: onde colocar a pasta do jogo, como instalar o launcher e o CNF, e como deixar tudo rodando liso. Leva uns 5 minutos de cliques, mais a primeira abertura (que demora).</p>
   </div>
 </header>
 
@@ -85,10 +87,10 @@
     <li><a href="#antes">Antes de começar</a></li>
     <li><a href="#pastas">Onde fica cada coisa</a></li>
     <li><a href="#jogo">A pasta do jogo</a></li>
-    <li><a href="#launcher">Extrair o launcher</a></li>
-    <li><a href="#abrir">Abrir o launcher</a></li>
-    <li><a href="#cnf">Instalar o CNF</a></li>
-    <li><a href="#memoria">Memória virtual (evita crash)</a></li>
+    <li><a href="#launcher">Extrair o pacote</a></li>
+    <li><a href="#abrir">Rodar o instalador</a></li>
+    <li><a href="#cnf">O que o instalador fez</a></li>
+    <li><a href="#memoria">Memória virtual (confira)</a></li>
     <li><a href="#primeira">A primeira vez que joga</a></li>
     <li><a href="#graficos">Gráficos recomendados</a></li>
     <li><a href="#controles">Controles e atalhos</a></li>
@@ -123,17 +125,17 @@
 │     ├── levels.rpf, audio.rpf, anim.rpf ...
 │     └── ...
 │
-├── <span class="p">CNF-Launcher\</span>              <span class="c">← o LAUNCHER (você extrai o zip aqui)</span>
+├── <span class="p">CNF-Launcher\</span>              <span class="c">← o LAUNCHER (o instalador cria)</span>
 │     ├── Abrir-Launcher.vbs        <span class="c">← é isso que abre o launcher</span>
 │     ├── COMO-INSTALAR.html        <span class="c">← este guia</span>
 │     ├── cnf\                      <span class="c">← o zip do CNF que veio junto</span>
 │     └── ...
 │
-└── <span class="p">CNF-Larp-v1.2.4\</span>           <span class="c">← o CNF (o launcher cria sozinho no passo 6)</span>
+└── <span class="p">CNF-Larp-v1.2.4\</span>           <span class="c">← o CNF (o instalador cria)</span>
       ├── bin\larp.exe
       ├── data\                     <span class="c">← seus SAVES ficam aqui</span>
       └── cache\                    <span class="c">← shaders (cresce uns 9 GB)</span></pre>
-  <div class="aviso atencao"><b>Os nomes importam</b>O launcher procura o CNF em <code>C:\Jogos</code>. Por isso a pasta <code>CNF-Launcher</code> tem que ficar <b>exatamente</b> em <code>C:\Jogos\CNF-Launcher</code>. A pasta do jogo pode ter outro nome ou ficar em outro disco, mas o mais simples é deixar como no desenho.</div>
+  <div class="aviso dica"><b>Você só cuida da pasta do jogo</b>O instalador cria <code>CNF-Launcher</code> e <code>CNF-Larp-v1.2.4</code> sozinho em <code>C:\Jogos</code>. A pasta do jogo pode ter outro nome ou ficar em outro disco, mas o mais simples é deixar como no desenho.</div>
 </section>
 
 <!-- 3 -->
@@ -152,72 +154,78 @@ C:\Jogos\GTA6.Xbox.v1.0.2.1\game_scarlett_master.exe
 
 <span class="x">✘ ERRADO (pasta dentro de pasta)</span>
 C:\Jogos\GTA6.Xbox.v1.0.2.1\GTA6.Xbox.v1.0.2.1\game_scarlett_master.exe
-<span class="c">   → nesse caso, escolha a pasta de DENTRO no passo 6</span>
+<span class="c">   → nesse caso, escolha a pasta de DENTRO no passo 5</span>
 
 <span class="x">✘ ERRADO (jogo dentro da pasta do launcher ou do CNF)</span>
 C:\Jogos\CNF-Launcher\GTA6...\
 C:\Jogos\CNF-Larp-v1.2.4\GTA6...\</pre>
-  <div class="aviso dica"><b>Jogo em outro disco?</b>Pode deixar em <code>D:\Jogos\GTA6...</code> por exemplo (de preferência um SSD). Só o launcher precisa ficar no <code>C:\Jogos</code>. No passo 6 você escolhe onde o jogo está.</div>
+  <div class="aviso dica"><b>Jogo em outro disco?</b>Pode deixar em <code>D:\Jogos\GTA6...</code> por exemplo (de preferência um SSD). Só o launcher precisa ficar no <code>C:\Jogos</code>. No passo 5 você escolhe onde o jogo está.</div>
   <div class="aviso perigo"><b>Não mexa nos arquivos do jogo</b>Não renomeie, não apague e não coloque nada dentro da pasta do jogo. O CNF só lê ela.</div>
 </section>
 
 <!-- 4 -->
 <section id="launcher">
-  <h2><span class="num">4</span> Extrair o launcher</h2>
-  <p class="sub">O zip traz o launcher e o CNF. É só extrair no lugar certo.</p>
+  <h2><span class="num">4</span> Extrair o pacote</h2>
+  <p class="sub">O pacote traz o instalador e o CNF. Pode extrair em qualquer lugar.</p>
   <ol class="passos">
     <li><b>Antes de extrair, desbloqueie o zip</b> (o Windows bloqueia arquivos que vieram da internet ou do WhatsApp):<br>
       botão direito em <code>DGTA-Launcher-para-amigo.zip</code> &gt; <b>Propriedades</b> &gt; lá embaixo marque <b>Desbloquear</b> &gt; <b>OK</b>.<br>
       <span style="color:var(--suave)">(Se não aparecer a opção Desbloquear, tudo bem: já está liberado.)</span></li>
-    <li>Botão direito no zip &gt; <b>Extrair Tudo...</b></li>
-    <li>No campo do destino, apague o que estiver escrito e coloque só: <code>C:\Jogos</code> &gt; <b>Extrair</b>.</li>
-    <li>Confira que ficou assim: <code>C:\Jogos\CNF-Launcher\Abrir-Launcher.vbs</code></li>
+    <li>Botão direito no zip &gt; <b>Extrair Tudo...</b> &gt; <b>Extrair</b> (pode ser na pasta Downloads mesmo).</li>
+    <li>Abre a pasta <code>DGTA-Launcher</code> com estes arquivos:</li>
   </ol>
-<pre class="arvore"><span class="ok">✔ CERTO</span>   C:\Jogos\CNF-Launcher\Abrir-Launcher.vbs
-<span class="x">✘ ERRADO</span>  C:\Jogos\DGTA-Launcher-para-amigo\CNF-Launcher\Abrir-Launcher.vbs
-<span class="c">          → se ficou assim, mova a pasta CNF-Launcher para C:\Jogos</span></pre>
+<pre class="arvore"><span class="p">DGTA-Launcher\</span>
+├── DGTA-Launcher-Instalador.exe     <span class="c">← o instalador</span>
+├── larp-v1.2.4-windows-FULL.zip     <span class="c">← o CNF (NÃO extraia este, o instalador usa ele)</span>
+├── COMO-INSTALAR.html               <span class="c">← este guia</span>
+└── LEIA-ME.txt</pre>
+  <div class="aviso atencao"><b>Deixe os dois juntos</b>O <code>larp-v1.2.4-windows-FULL.zip</code> tem que ficar na <b>mesma pasta</b> do instalador. Se ele não estiver lá, o instalador baixa o CNF da internet (uns 130 MB).</div>
 </section>
 
 <!-- 5 -->
 <section id="abrir">
-  <h2><span class="num">5</span> Abrir o launcher</h2>
+  <h2><span class="num">5</span> Rodar o instalador</h2>
   <ol class="passos">
-    <li>Dê dois cliques em <code>C:\Jogos\CNF-Launcher\Abrir-Launcher.vbs</code>.</li>
-    <li>Se o Windows mostrar <b>"O Windows protegeu o computador"</b>: clique em <b>Mais informações</b> &gt; <b>Executar assim mesmo</b>.</li>
-    <li>Abre a janela do <b>DGTA Launcher</b>. Como ainda não tem o CNF, ele avisa: <i>"O CNF ainda não está instalado"</i>. Normal, é o próximo passo.</li>
+    <li>Dê dois cliques em <code>DGTA-Launcher-Instalador.exe</code>.</li>
+    <li>Se o Windows mostrar <b>"O Windows protegeu o computador"</b>: clique em <b>Mais informações</b> &gt; <b>Executar assim mesmo</b>. (Aparece porque o instalador é caseiro, sem assinatura de empresa.)</li>
+    <li>Em <b>1. Pasta do jogo</b>: o instalador tenta achar sozinho. Se aparecer <span class="ok">✔ Pasta do jogo encontrada</span>, está certo. Se não, clique em <span class="botao">Procurar...</span> e escolha a pasta do jogo (a que tem o <code>game_scarlett_master.exe</code>).</li>
+    <li>Em <b>2. CNF</b> tem que aparecer <i>"Vai instalar o CNF do arquivo ao lado do instalador"</i>.</li>
+    <li>Deixe marcada a caixinha da <b>memória virtual</b> (evita o jogo fechar sozinho).</li>
+    <li>Clique em <span class="botao jogar">Instalar</span> e espere a barra (1 ou 2 minutos).</li>
+    <li>O Windows pergunta se pode fazer alterações (por causa da memória virtual): clique em <b>Sim</b>.</li>
+    <li>No fim aparece <i>"Pronto! O DGTA Launcher está instalado"</i>.</li>
   </ol>
-  <div class="aviso dica"><b>Atalho</b>Depois do passo 6 aparece um atalho <b>DGTA Launcher</b> na sua área de trabalho. Dali pra frente é só usar ele. Se quiser, clique com o botão direito nele &gt; <b>Mostrar mais opções</b> &gt; <b>Fixar na barra de tarefas</b>.</div>
+  <div class="aviso atencao"><b>"Essa pasta não tem o game_scarlett_master.exe"</b>Você escolheu a pasta errada. Volte no passo 3 e veja onde o arquivo está de verdade.</div>
 </section>
 
 <!-- 6 -->
 <section id="cnf">
-  <h2><span class="num">6</span> Instalar o CNF</h2>
-  <p class="sub">O CNF é o programa que roda o jogo de Xbox no PC. O launcher instala sozinho, usando o que veio no zip.</p>
-  <ol class="passos">
-    <li>No launcher, clique em <span class="botao">Atualizações</span> (no alto, à direita). Ou clique no aviso que apareceu.</li>
-    <li>Na parte <b>CNF</b>, clique em <span class="botao jogar">Instalar</span>.</li>
-    <li>Abre uma janela para escolher pasta: escolha <b>a pasta do jogo</b> (a que tem o <code>game_scarlett_master.exe</code>), por exemplo <code>C:\Jogos\GTA6.Xbox.v1.0.2.1</code> &gt; <b>OK</b>.</li>
-    <li>Ele mostra um resumo (pasta do jogo e versão do CNF). Clique em <b>Sim</b>.</li>
-    <li>Espere a barra terminar (1 ou 2 minutos). No fim aparece <i>"CNF v1.2.4 instalado!"</i>.</li>
-  </ol>
-  <div class="aviso atencao"><b>"Essa pasta não tem o game_scarlett_master.exe"</b>Você escolheu a pasta errada. Volte no passo 3 e veja onde o arquivo está de verdade.</div>
-  <p>Pronto: o launcher criou <code>C:\Jogos\CNF-Larp-v1.2.4</code>, guardou onde está o seu jogo, configurou a placa NVIDIA e colocou os ajudantes do controle.</p>
+  <h2><span class="num">6</span> O que o instalador fez</h2>
+  <ul>
+    <li>Colocou o launcher em <code>C:\Jogos\CNF-Launcher</code>.</li>
+    <li>Instalou o CNF em <code>C:\Jogos\CNF-Larp-v1.2.4</code>, já sabendo onde está o seu jogo.</li>
+    <li>Configurou a placa NVIDIA para o jogo e colocou os ajudantes do controle.</li>
+    <li>Criou o atalho <b>DGTA Launcher</b> na área de trabalho e no menu Iniciar.</li>
+    <li>Fixou a memória virtual (se a caixinha estava marcada).</li>
+  </ul>
+  <div class="aviso perigo"><b>Reinicie o PC agora</b>A memória virtual só vale depois de reiniciar.</div>
+  <div class="aviso dica"><b>Atalho na barra de tarefas</b>Botão direito no atalho <b>DGTA Launcher</b> da área de trabalho &gt; <b>Mostrar mais opções</b> &gt; <b>Fixar na barra de tarefas</b>.</div>
+  <div class="aviso dica"><b>Pode apagar o pacote?</b>Pode apagar a pasta <code>DGTA-Launcher</code> que você extraiu. O launcher guardou uma cópia do CNF em <code>C:\Jogos\CNF-Launcher\cnf</code>.</div>
 </section>
 
 <!-- 7 -->
 <section id="memoria">
-  <h2><span class="num">7</span> Memória virtual (evita o jogo fechar sozinho)</h2>
-  <p class="sub">Faça uma vez só. É o ajuste que mais evita crash.</p>
+  <h2><span class="num">7</span> Memória virtual (confira)</h2>
+  <p class="sub">Se você desmarcou a caixinha ou cancelou a janela do Windows, faça por aqui.</p>
   <ol class="passos">
-    <li>No launcher, clique em <span class="botao">Gráficos</span>.</li>
+    <li>Abra o <b>DGTA Launcher</b> pelo atalho e clique em <span class="botao">Gráficos</span>.</li>
     <li>Role até o fim, em <b>Memória virtual do Windows</b>.</li>
-    <li>Se estiver em vermelho (<i>"Não ajustado"</i>), clique em <span class="botao">Ajustar (pede administrador)</span> &gt; <b>Sim</b>.</li>
-    <li>O Windows pergunta se pode fazer alterações: clique em <b>Sim</b>.</li>
-    <li><b>Reinicie o PC.</b> Depois disso, a linha fica verde: <i>"Ativo: fixo em 16 a 20 GB"</i>.</li>
+    <li>Verde (<i>"Ativo: fixo em 16 a 20 GB"</i>): está certo, pule este passo.</li>
+    <li>Laranja (<i>"Ajustado: reinicie o PC"</i>): falta reiniciar.</li>
+    <li>Vermelho (<i>"Não ajustado"</i>): clique em <span class="botao">Ajustar (pede administrador)</span> &gt; <b>Sim</b> &gt; <b>Sim</b> no Windows, e reinicie o PC.</li>
   </ol>
   <div class="aviso dica"><b>Por quê?</b>Quando o Windows aumenta a memória virtual no meio do jogo, o CNF cai. Deixando fixo em 16–20 GB isso para de acontecer. Usa até 20 GB do disco C:.</div>
 </section>
-
 <!-- 8 -->
 <section id="primeira">
   <h2><span class="num">8</span> A primeira vez que joga</h2>
@@ -281,8 +289,11 @@ C:\Jogos\CNF-Larp-v1.2.4\GTA6...\</pre>
 <!-- 11 -->
 <section id="problemas">
   <h2><span class="num">11</span> Se der problema</h2>
-  <details><summary>Nada acontece ao abrir o Abrir-Launcher.vbs</summary>
-    O Windows bloqueou os arquivos. Feche, apague a pasta <code>C:\Jogos\CNF-Launcher</code>, desbloqueie o zip (passo 4, item 1) e extraia de novo.
+  <details><summary>O instalador não abre ou o Windows apaga ele</summary>
+    O Windows bloqueou o arquivo. Desbloqueie o zip (passo 4, item 1) e extraia de novo. Se o antivírus reclamar, é porque o instalador não tem assinatura de empresa: libere o arquivo no antivírus.
+  </details>
+  <details><summary>O launcher não abre pelo atalho</summary>
+    Tente abrir direto o <code>C:\Jogos\CNF-Launcher\Abrir-Launcher.vbs</code>. Se nada acontecer, rode o instalador de novo (ele não apaga nada seu).
   </details>
   <details><summary>O jogo está muito lento / parece usar a placa errada</summary>
     Windows: <b>Configurações &gt; Sistema &gt; Tela &gt; Elementos gráficos</b> &gt; <b>Procurar</b> &gt; escolha <code>C:\Jogos\CNF-Larp-v1.2.4\bin\larp.exe</code> &gt; <b>Opções</b> &gt; <b>Alto desempenho</b> (a NVIDIA) &gt; Salvar.
@@ -311,9 +322,9 @@ C:\Jogos\CNF-Larp-v1.2.4\GTA6...\</pre>
   <h2><span class="num">12</span> Checklist final</h2>
   <ul class="check">
     <li>Pasta do jogo em <code>C:\Jogos\GTA6.Xbox.v1.0.2.1</code>, com o <code>game_scarlett_master.exe</code> direto dentro.</li>
-    <li>Zip desbloqueado e extraído: existe <code>C:\Jogos\CNF-Launcher\Abrir-Launcher.vbs</code>.</li>
-    <li>Launcher aberto &gt; Atualizações &gt; Instalar &gt; escolhi a pasta do jogo &gt; "CNF instalado!".</li>
-    <li>Gráficos &gt; Memória virtual verde (ajustei e reiniciei o PC).</li>
+    <li>Zip desbloqueado e extraído, instalador e <code>larp-v1.2.4-windows-FULL.zip</code> na mesma pasta.</li>
+    <li>Instalador &gt; pasta do jogo encontrada &gt; memória virtual marcada &gt; Instalar &gt; "Pronto!".</li>
+    <li>Reiniciei o PC. No launcher, Gráficos &gt; Memória virtual está verde.</li>
     <li>Gráficos &gt; Voltar ao padrão &gt; Salvar.</li>
     <li>JOGAR &gt; esperei os shaders compilarem sem fechar.</li>
   </ul>
