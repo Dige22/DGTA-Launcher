@@ -188,7 +188,8 @@ try {
 
         # 3) Mira de perto em primeira pessoa: R3 logo depois de comecar a mirar
         if ($miraR3) {
-            $mirandoAgora = $naJanela -and ($mirando -or $direito -or [PadF7]::LeftTrigger -gt 60)
+            # mirando: mira por clique, botao direito, tecla de mirar do teclado (Z) ou LT do controle
+            $mirandoAgora = $naJanela -and ($mirando -or $direito -or [PadF7]::Down($vkMira) -or [PadF7]::LeftTrigger -gt 60)
             if ($mirandoAgora -and -not $mirandoAntes -and $primeiraPessoa) { $r3Em = $agora.AddMilliseconds(220) }
             if (-not $mirandoAgora) { $r3Em = [datetime]::MaxValue }
             if ($agora -ge $r3Em) { [PadF7]::PressKey([byte]$vkR3); $r3Em = [datetime]::MaxValue }
