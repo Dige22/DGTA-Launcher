@@ -47,7 +47,8 @@ $Token = Get-Token
 if ($Token) { $Cab['Authorization'] = "Bearer $Token" }
 function Get-Commits {
     if ($Token) {
-        return @(Invoke-RestMethod "$Api/commits?per_page=30" -Headers $Cab -TimeoutSec 30 | ForEach-Object {
+        $lista = Invoke-RestMethod "$Api/commits?per_page=30" -Headers $Cab -TimeoutSec 30    # no PS 5.1 vem como um objeto so: abre a lista
+        return @(@($lista) | ForEach-Object { $_ } | ForEach-Object {
                 [pscustomobject]@{ sha = [string]$_.sha; data = [string]$_.commit.committer.date; msg = (([string]$_.commit.message) -split "`n")[0].Trim() }
             })
     }
