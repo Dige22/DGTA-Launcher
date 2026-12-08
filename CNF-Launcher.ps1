@@ -626,7 +626,7 @@ function Format-Quando([datetime]$d) {
 
     <!-- Graficos -->
     <Grid x:Name="PainelGraficos" Background="#CC000000" Visibility="Collapsed">
-      <Border Style="{StaticResource Card}" Background="#F2160C26" Width="780" Height="640" VerticalAlignment="Center" Padding="26,20">
+      <Border Style="{StaticResource Card}" Background="#F2160C26" Width="800" Height="720" VerticalAlignment="Center" Padding="26,18">
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="0,0,0,2">
             <Button x:Name="BtnGraficosX" DockPanel.Dock="Right" Style="{StaticResource Link}">
@@ -635,13 +635,24 @@ function Format-Quando([datetime]$d) {
             <TextBlock Text="Gráficos" FontSize="22" FontWeight="Bold" VerticalAlignment="Center"/>
           </DockPanel>
           <TextBlock DockPanel.Dock="Top" Style="{StaticResource Sub}" TextWrapping="Wrap" Margin="0,0,0,12"
-                     Text="As principais opções de imagem e desempenho do CNF. Tudo é salvo na hora e vale na próxima vez que o jogo abrir (com o jogo aberto, use o menu F10)."/>
+                     Text="As principais opções de imagem e desempenho do CNF. Escolha e clique em Salvar: vale na próxima vez que o jogo abrir (com o jogo aberto, use o menu F10)."/>
           <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
             <TextBlock Text="PRONTOS:" Style="{StaticResource Label}" VerticalAlignment="Center" Margin="0,0,10,0"/>
             <Button x:Name="BtnGrafFps" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Mais FPS"/>
             <Button x:Name="BtnGrafEquil" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Equilibrado"/>
             <Button x:Name="BtnGrafBonito" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Mais bonito"/>
             <TextBlock x:Name="TxtGrafAviso" Foreground="#3DDC84" FontSize="12.5" VerticalAlignment="Center" TextWrapping="Wrap"/>
+          </DockPanel>
+          <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
+            <Button x:Name="BtnGrafSalvar" DockPanel.Dock="Right" Style="{StaticResource Jogar}" Width="130" Height="34" Margin="8,0,0,0">
+              <TextBlock Text="Salvar" FontSize="14" FontWeight="Bold"/>
+            </Button>
+            <Button x:Name="BtnGrafDescartar" DockPanel.Dock="Right" Style="{StaticResource Seletor}" Height="34" Margin="8,0,0,0">
+              <TextBlock Text="Descartar" Margin="4,3,4,0"/>
+            </Button>
+            <Button x:Name="BtnGrafPadrao" DockPanel.Dock="Right" Style="{StaticResource Link}" VerticalAlignment="Center" Content="Voltar ao padrão"
+                    ToolTip="Frame gen desligado, DLSS, Desempenho, texturas 1 nível abaixo, Reflex ligado, sem desfoque, 30 FPS"/>
+            <TextBlock x:Name="TxtGrafPendente" DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="12.5" Foreground="#FFB86B"/>
           </DockPanel>
           <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="ListaGraficos"/>
@@ -1384,6 +1395,8 @@ $Graficos = @(
     @{ chave = 'frame_rate'; arq = 'o'; nome = 'Limite de FPS'; dica = 'O máximo que o jogo tenta alcançar (30 é o do próprio jogo).'
         op = [ordered]@{ '30' = '30'; '40' = '40'; '60' = '60' } }
 )
+# Padrao (botao "Voltar ao padrao"): o que ficou melhor nos testes, sem frame gen
+$GrafPadrao = [ordered]@{ frame_generation = 'off'; upscaler = 'dlss'; upscaler_mode = 'performance'; texture_detail = '1 level down'; reflex = 'on'; motion_blur = 'off'; frame_rate = '30' }
 $GrafProntos = @{
     fps    = @{ frame_generation = 'off'; upscaler = 'dlss'; upscaler_mode = 'performance'; texture_detail = '1 level down'; reflex = 'on'; motion_blur = 'off' }
     equil  = @{ frame_generation = 'off'; upscaler = 'dlss'; upscaler_mode = 'balanced'; texture_detail = '1 level down'; reflex = 'on'; motion_blur = 'off' }
@@ -1407,7 +1420,7 @@ function Set-Grafico([string]$chave, [string]$valor, [string]$arq) {
     else { $t = $t.TrimEnd() + "`n$chave = $valor`n" }
     [IO.File]::WriteAllText($p, $t, (New-Object Text.UTF8Encoding $false))
 }
-$script:grafPilulas = @{}; $script:grafCarregando = $false
+$script:grafPilulas = @{}; $script:grafCarregando = $false; $script:grafPend = @{}
 function Show-GrafSalvo([string]$txt) {
     if (Get-Process larp -ErrorAction SilentlyContinue) { $ui.TxtGrafAviso.Foreground = New-Brush '#FFB86B'; $ui.TxtGrafAviso.Text = 'Salvo. O jogo está aberto: vale quando abrir de novo (ou mude pelo F10).' }
     else { $ui.TxtGrafAviso.Foreground = New-Brush '#3DDC84'; $ui.TxtGrafAviso.Text = $txt }
@@ -1416,7 +1429,7 @@ foreach ($g in $Graficos) {
     $linha = New-Object Windows.Controls.DockPanel
     $linha.Margin = '0,0,0,14'
     $esq = New-Object Windows.Controls.StackPanel
-    $esq.Width = 300; $esq.Margin = '0,0,16,0'
+    $esq.Width = 290; $esq.Margin = '0,0,16,0'
     $t1 = New-Object Windows.Controls.TextBlock
     $t1.Text = $g.nome; $t1.FontSize = 14; $t1.FontWeight = 'SemiBold'
     $t2 = New-Object Windows.Controls.TextBlock
@@ -1430,7 +1443,7 @@ foreach ($g in $Graficos) {
         $r = New-Object Windows.Controls.RadioButton
         $r.Style = $pilulaStyle; $r.GroupName = 'graf_' + $g.chave; $r.Content = $g.op[$k]; $r.Margin = '0,0,6,6'
         $r.Tag = @{ chave = $g.chave; valor = $k; arq = $g.arq }
-        $r.Add_Checked({ param($s) if ($script:grafCarregando) { return }; Set-Grafico $s.Tag.chave $s.Tag.valor $s.Tag.arq; Show-GrafSalvo 'Salvo.' })
+        $r.Add_Checked({ param($s) if ($script:grafCarregando) { return }; $script:grafPend[$s.Tag.chave] = $s.Tag; Update-GrafPendente })
         [void]$wrap.Children.Add($r); $lista += $r
     }
     $script:grafPilulas[$g.chave] = $lista
@@ -1446,13 +1459,41 @@ function Update-Graficos {
         }
     } finally { $script:grafCarregando = $false }
 }
-function Set-GrafPronto([string]$qual, [string]$nome) {
-    foreach ($k in $GrafProntos[$qual].Keys) { Set-Grafico $k $GrafProntos[$qual][$k] 's' }
-    Update-Graficos; Show-GrafSalvo "Aplicado: $nome."
+function Select-GrafValor([string]$chave, [string]$valor) {
+    foreach ($r in $script:grafPilulas[$chave]) { if ($r.Tag.valor -eq $valor) { $r.IsChecked = $true } }
 }
-function Show-Graficos { $ui.TxtGrafAviso.Text = ''; Update-Graficos; $ui.PainelGraficos.Visibility = 'Visible' }
+function Update-GrafPendente {
+    $q = $script:grafPend.Count
+    $ui.TxtGrafPendente.Text = $(if ($q) { "$q alteração(ões) não salva(s)" } else { '' })
+    if ($q) { $ui.TxtGrafAviso.Text = '' }
+}
+function Set-GrafPronto([string]$qual, [string]$nome) {
+    foreach ($k in $GrafProntos[$qual].Keys) { Select-GrafValor $k $GrafProntos[$qual][$k] }
+    $ui.TxtGrafPendente.Text = "$nome escolhido: clique em Salvar"
+}
+function Save-Graficos {
+    foreach ($t in $script:grafPend.Values) { Set-Grafico $t.chave $t.valor $t.arq }
+    $q = $script:grafPend.Count; $script:grafPend = @{}
+    Update-Graficos; Update-GrafPendente
+    if ($q) { Show-GrafSalvo 'Salvo!' } else { Show-GrafSalvo 'Nada mudou.' }
+}
+function Undo-Graficos { $script:grafPend = @{}; Update-Graficos; Update-GrafPendente }
+function Show-Graficos { $ui.TxtGrafAviso.Text = ''; Undo-Graficos; $ui.PainelGraficos.Visibility = 'Visible' }
 $ui.BtnGraficos.Add_Click({ Show-Graficos })
-$ui.BtnGraficosX.Add_Click({ $ui.PainelGraficos.Visibility = 'Collapsed' })
+$ui.BtnGraficosX.Add_Click({
+    if ($script:grafPend.Count) {
+        $r = [Windows.MessageBox]::Show($janela, 'Salvar as alterações dos gráficos?', 'Gráficos', 'YesNoCancel', 'Question')
+        if ($r -eq 'Cancel') { return }
+        if ($r -eq 'Yes') { Save-Graficos } else { Undo-Graficos }
+    }
+    $ui.PainelGraficos.Visibility = 'Collapsed'
+})
+$ui.BtnGrafSalvar.Add_Click({ Save-Graficos })
+$ui.BtnGrafDescartar.Add_Click({ Undo-Graficos; $ui.TxtGrafAviso.Foreground = New-Brush '#E0D6EE'; $ui.TxtGrafAviso.Text = 'Voltou ao que estava salvo.' })
+$ui.BtnGrafPadrao.Add_Click({
+    foreach ($k in $GrafPadrao.Keys) { Select-GrafValor $k $GrafPadrao[$k] }
+    $ui.TxtGrafPendente.Text = 'Padrão escolhido: clique em Salvar'
+})
 $ui.BtnGrafFps.Add_Click({ Set-GrafPronto 'fps' 'Mais FPS' })
 $ui.BtnGrafEquil.Add_Click({ Set-GrafPronto 'equil' 'Equilibrado' })
 $ui.BtnGrafBonito.Add_Click({ Set-GrafPronto 'bonito' 'Mais bonito' })
@@ -1664,6 +1705,7 @@ if ($Captura) {
         if ($CapturaPainel -eq 'controles') { Show-Controles }
         if ($CapturaPainel -eq 'atualizar') { Show-Atualizar }
         if ($CapturaPainel -eq 'graficos') { Show-Graficos }
+        if ($CapturaPainel -eq 'graficos-padrao') { Show-Graficos; $ui.BtnGrafPadrao.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
         if ($CapturaPainel -eq 'diag') { $ss = @(Read-Sessoes); $dd = Find-Diag (Read-Diags) $ss[-1]; if ($dd) { Show-Diag $dd $ss[-1] } }
         Update-Tela
         $rtb = New-Object Windows.Media.Imaging.RenderTargetBitmap ([int]$janela.ActualWidth), ([int]$janela.ActualHeight), 96, 96, ([Windows.Media.PixelFormats]::Pbgra32)
