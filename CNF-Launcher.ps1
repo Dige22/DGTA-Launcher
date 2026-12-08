@@ -662,7 +662,7 @@ function Format-Quando([datetime]$d) {
               <TextBlock Text="Descartar" Margin="4,3,4,0"/>
             </Button>
             <Button x:Name="BtnGrafPadrao" DockPanel.Dock="Right" Style="{StaticResource Link}" VerticalAlignment="Center" Content="Voltar ao padrão"
-                    ToolTip="Frame gen desligado, DLSS, Desempenho, texturas 1 nível abaixo, Reflex ligado, sem desfoque, 30 FPS"/>
+                    ToolTip="Frame gen desligado, DLSS, Desempenho, texturas 1 nível abaixo, Reflex ligado, sem desfoque, 30 FPS, VRAM 3,3 GB"/>
             <TextBlock x:Name="TxtGrafPendente" DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="12.5" Foreground="#FFB86B"/>
           </DockPanel>
           <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -1475,9 +1475,15 @@ $Graficos = @(
         op = [ordered]@{ 'off' = 'Desligado'; 'on' = 'Ligado' } }
     @{ chave = 'frame_rate'; arq = 'o'; nome = 'Limite de FPS'; dica = 'O máximo que o jogo tenta alcançar (30 é o do próprio jogo).'
         op = [ordered]@{ '30' = '30'; '40' = '40'; '60' = '60' } }
+    @{ chave = 'stream_budget'; arq = 'o'; nome = 'Memória da placa (VRAM)'; dica = 'Quanto dos 6 GB da placa o jogo usa para texturas e cenário. Menos = menos travadas longas e crash; baixo demais, as texturas demoram a carregar ou piscam. 3,3 GB foi o que ficou melhor.'
+        op = [ordered]@{ '2500' = '2,5 GB'; '3000' = '3 GB'; '3300' = '3,3 GB'; '3600' = '3,6 GB'; 'default' = 'Do jogo (~4 GB)' } }
 )
+# valor de VRAM fora da lista (mudado a mao no options.ini): aparece como opcao tambem
+$vramAtual = $(try { foreach ($l in [IO.File]::ReadAllLines($OptionsIni)) { if ($l -match '^\s*stream_budget\s*=\s*(\S+)') { $matches[1].ToLower() } } } catch { '' })
+$gv = $Graficos | Where-Object { $_.chave -eq 'stream_budget' }
+if ($vramAtual -match '^\d+$' -and -not $gv.op.Contains($vramAtual)) { $gv.op.Insert(0, $vramAtual, ('{0:0.0} GB' -f ([double]$vramAtual / 1000)).Replace('.', ',')) }
 # Padrao (botao "Voltar ao padrao"): o que ficou melhor nos testes, sem frame gen
-$GrafPadrao = [ordered]@{ frame_generation = 'off'; upscaler = 'dlss'; upscaler_mode = 'performance'; texture_detail = '1 level down'; reflex = 'on'; motion_blur = 'off'; frame_rate = '30' }
+$GrafPadrao = [ordered]@{ frame_generation = 'off'; upscaler = 'dlss'; upscaler_mode = 'performance'; texture_detail = '1 level down'; reflex = 'on'; motion_blur = 'off'; frame_rate = '30'; stream_budget = '3300' }
 $GrafProntos = @{
     fps    = @{ frame_generation = 'off'; upscaler = 'dlss'; upscaler_mode = 'performance'; texture_detail = '1 level down'; reflex = 'on'; motion_blur = 'off' }
     equil  = @{ frame_generation = 'off'; upscaler = 'dlss'; upscaler_mode = 'balanced'; texture_detail = '1 level down'; reflex = 'on'; motion_blur = 'off' }
@@ -1531,6 +1537,47 @@ foreach ($g in $Graficos) {
     [void]$linha.Children.Add($esq); [void]$linha.Children.Add($wrap)
     [void]$ui.ListaGraficos.Children.Add($linha)
 }
+# Memoria virtual do Windows (arquivo de paginacao fixo 16-20 GB: o Windows aumentar ele no meio do jogo derrubava o CNF)
+$PfScript = Join-Path $Raiz 'ajustar-memoria-virtual.ps1'
+$linhaPf = New-Object Windows.Controls.DockPanel; $linhaPf.Margin = '0,6,0,14'
+$esqPf = New-Object Windows.Controls.StackPanel; $esqPf.Width = 290; $esqPf.Margin = '0,0,16,0'
+$tPf1 = New-Object Windows.Controls.TextBlock; $tPf1.Text = 'Memória virtual do Windows'; $tPf1.FontSize = 14; $tPf1.FontWeight = 'SemiBold'
+$tPf2 = New-Object Windows.Controls.TextBlock; $tPf2.FontSize = 11.5; $tPf2.Foreground = New-Brush '#A99BBE'; $tPf2.TextWrapping = 'Wrap'; $tPf2.Margin = '0,2,0,0'
+$tPf2.Text = 'Arquivo de paginação fixo em 16 a 20 GB, para o Windows não aumentar ele no meio do jogo (isso fazia o jogo fechar sozinho). Vale para o PC todo e não precisa clicar em Salvar.'
+[void]$esqPf.Children.Add($tPf1); [void]$esqPf.Children.Add($tPf2)
+[Windows.Controls.DockPanel]::SetDock($esqPf, 'Left')
+$dirPf = New-Object Windows.Controls.StackPanel; $dirPf.VerticalAlignment = 'Center'
+$ui.TxtPfEstado = New-Object Windows.Controls.TextBlock; $ui.TxtPfEstado.FontSize = 13; $ui.TxtPfEstado.TextWrapping = 'Wrap'; $ui.TxtPfEstado.Margin = '0,0,0,6'
+$ui.BtnPfAjustar = New-Object Windows.Controls.Button; $ui.BtnPfAjustar.Style = $janela.FindResource('Seletor'); $ui.BtnPfAjustar.HorizontalAlignment = 'Left'
+$ui.BtnPfAjustar.Content = 'Ajustar (pede administrador)'
+[void]$dirPf.Children.Add($ui.TxtPfEstado); [void]$dirPf.Children.Add($ui.BtnPfAjustar)
+[void]$linhaPf.Children.Add($esqPf); [void]$linhaPf.Children.Add($dirPf)
+[void]$ui.ListaGraficos.Children.Add($linhaPf)
+function Update-MemoriaVirtual {
+    try {
+        $auto = (Get-CimInstance Win32_ComputerSystem).AutomaticManagedPagefile
+        $pf = Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -ieq 'C:\pagefile.sys' } | Select-Object -First 1
+        $uso = Get-CimInstance Win32_PageFileUsage | Where-Object { $_.Name -ieq 'C:\pagefile.sys' } | Select-Object -First 1
+        $ok = (-not $auto) -and $pf -and $pf.InitialSize -ge 16384 -and $pf.MaximumSize -ge $pf.InitialSize
+        if ($ok -and $uso -and $uso.AllocatedBaseSize -lt 16384) { $ui.TxtPfEstado.Text = 'Ajustado: reinicie o PC para valer.'; $ui.TxtPfEstado.Foreground = New-Brush '#FFB86B' }
+        elseif ($ok) { $ui.TxtPfEstado.Text = ('Ativo: fixo em {0} a {1} GB.' -f [int]($pf.InitialSize / 1024), [int]($pf.MaximumSize / 1024)); $ui.TxtPfEstado.Foreground = New-Brush '#3DDC84' }
+        elseif ($auto -or -not $pf) { $ui.TxtPfEstado.Text = 'Não ajustado: o Windows controla sozinho (pode fazer o jogo fechar).'; $ui.TxtPfEstado.Foreground = New-Brush '#FF6B6B' }
+        else { $ui.TxtPfEstado.Text = ('Não ajustado: {0} a {1} GB (pouco).' -f [int]($pf.InitialSize / 1024), [int]($pf.MaximumSize / 1024)); $ui.TxtPfEstado.Foreground = New-Brush '#FF6B6B' }
+        $ui.BtnPfAjustar.Visibility = $(if ($ok) { 'Collapsed' } else { 'Visible' })
+    } catch { $ui.TxtPfEstado.Text = 'Não consegui ler a memória virtual.'; $ui.TxtPfEstado.Foreground = New-Brush '#FFB86B' }
+}
+$script:pfProc = $null
+$script:pfTimer = New-Object Windows.Threading.DispatcherTimer; $script:pfTimer.Interval = [TimeSpan]::FromSeconds(1)
+$script:pfTimer.Add_Tick({ if (-not $script:pfProc -or $script:pfProc.HasExited) { $this.Stop(); $script:pfProc = $null; $ui.BtnPfAjustar.IsEnabled = $true; Update-MemoriaVirtual } })
+$ui.BtnPfAjustar.Add_Click({
+    if (-not (Test-Path $PfScript)) { return }
+    $txt = "Fixar a memória virtual do Windows em 16 a 20 GB?`n`nO Windows vai pedir permissão de administrador. Depois é preciso reiniciar o PC para valer.`nUsa até 20 GB do disco C:."
+    if ([Windows.MessageBox]::Show($janela, $txt, 'Memória virtual', 'YesNo', 'Question') -ne 'Yes') { return }
+    try {
+        $script:pfProc = Start-Process powershell.exe -Verb RunAs -PassThru -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "{0}"' -f $PfScript)
+        $ui.BtnPfAjustar.IsEnabled = $false; $ui.TxtPfEstado.Text = 'Ajustando...'; $script:pfTimer.Start()
+    } catch { $ui.TxtPfEstado.Text = 'Cancelado (sem permissão de administrador).'; $ui.TxtPfEstado.Foreground = New-Brush '#FFB86B' }
+})
 function Update-Graficos {
     $script:grafCarregando = $true
     try {
@@ -1559,7 +1606,7 @@ function Save-Graficos {
     if ($q) { Show-GrafSalvo 'Salvo!' } else { Show-GrafSalvo 'Nada mudou.' }
 }
 function Undo-Graficos { $script:grafPend = @{}; Update-Graficos; Update-GrafPendente }
-function Show-Graficos { $ui.TxtGrafAviso.Text = ''; Undo-Graficos; $ui.PainelGraficos.Visibility = 'Visible' }
+function Show-Graficos { $ui.TxtGrafAviso.Text = ''; Undo-Graficos; Update-MemoriaVirtual; $ui.PainelGraficos.Visibility = 'Visible' }
 $ui.BtnGraficos.Add_Click({ Show-Graficos })
 $ui.BtnGraficosX.Add_Click({
     if ($script:grafPend.Count) {
@@ -1889,7 +1936,8 @@ if ($Captura) {
         if ($CapturaPainel -eq 'controles') { Show-Controles }
         if ($CapturaPainel -eq 'atualizar') { Show-Atualizar }
         if ($CapturaPainel -eq 'graficos') { Show-Graficos }
-        if ($CapturaPainel -eq 'graficos-padrao') { Show-Graficos; $ui.BtnGrafPadrao.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
+        if ($CapturaPainel -eq 'graficos-fim') { Show-Graficos; $ui.ListaGraficos.Parent.ScrollToEnd() }
+    if ($CapturaPainel -eq 'graficos-padrao') { Show-Graficos; $ui.BtnGrafPadrao.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
         if ($CapturaPainel -eq 'diag') { $ss = @(Read-Sessoes); $dd = Find-Diag (Read-Diags) $ss[-1]; if ($dd) { Show-Diag $dd $ss[-1] } }
         Update-Tela
         $rtb = New-Object Windows.Media.Imaging.RenderTargetBitmap ([int]$janela.ActualWidth), ([int]$janela.ActualHeight), 96, 96, ([Windows.Media.PixelFormats]::Pbgra32)
