@@ -604,7 +604,8 @@ function Format-Quando([datetime]$d) {
                 <TextBlock Text="Sensibilidade do mouse:" Foreground="#E0D6EE" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,6"/>
                 <WrapPanel x:Name="PainelSens"/>
               </StackPanel>
-              <CheckBox x:Name="ChkInverter" DockPanel.Dock="Top" Style="{StaticResource Chave}" Content="Inverter o eixo Y do mouse" Margin="0,0,0,12"/>
+              <CheckBox x:Name="ChkInverter" DockPanel.Dock="Top" Style="{StaticResource Chave}" Content="Inverter o eixo Y do mouse" Margin="0,0,0,8"/>
+              <CheckBox x:Name="ChkMiraClique" DockPanel.Dock="Top" Style="{StaticResource Chave}" Margin="0,0,0,12" Content="Mirar com um clique (botão direito: clica abre a mira, clica de novo fecha)"/>
               <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
                 <Button x:Name="BtnTeclasPadrao" DockPanel.Dock="Right" Style="{StaticResource Seletor}" Content="Restaurar teclas padrão"/>
                 <TextBlock x:Name="TxtTeclasAviso" Style="{StaticResource Sub}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"/>
@@ -775,7 +776,7 @@ $ui.ChkJoy.IsChecked = $false                      # padrao: nao fecha o JoyXoff
 $ui.ChkReabrir.IsChecked = [bool]$cfg.reabrir
 $ui.ChkControle.IsChecked = [bool]$cfg.controle
 $ui.ChkReabrir.Add_Click({ $cfg.reabrir = [bool]$ui.ChkReabrir.IsChecked; Save-Config })
-$ui.ChkControle.Add_Click({ $cfg.controle = [bool]$ui.ChkControle.IsChecked; Save-Config })
+$ui.ChkControle.Add_Click({ $cfg.controle = [bool]$ui.ChkControle.IsChecked; Save-Config; $script:atalhos.dpad = $(if ($cfg.controle) { '1' } else { '0' }); Save-Atalhos $script:atalhos })
 $ui.TxtSubtitulo.Text = 'Build de Xbox Series rodando no PC  ·  CNF ' + ((Split-Path $JogoDir -Leaf) -replace '^CNF-Larp-', '')
 Update-Perfil
 
@@ -818,7 +819,7 @@ $ui.TxtEntradaDica.Text = $EntradasDica[$script:entrada]
 
 # ---------- Atalhos do D-pad (atalhos-controle.ini, lido pelo controle-f7.ps1) ----------
 function Read-Atalhos {
-    $a = @{ cima = 'F10'; baixo = 'F7'; esquerda = 'ALT+ENTER'; direita = 'NADA'; toques = '3' }
+    $a = @{ cima = 'F10'; baixo = 'F7'; esquerda = 'ALT+ENTER'; direita = 'NADA'; toques = '3'; dpad = '1'; mira_clique = '0' }
     if (Test-Path $AtalhosIni) {
         foreach ($l in Get-Content $AtalhosIni) {
             $t = ($l -replace '[;#].*$', '').Trim()
@@ -829,7 +830,7 @@ function Read-Atalhos {
 }
 function Save-Atalhos($a) {
     $txt = @('; Atalhos extras do controle (D-pad), lidos pelo controle-f7.ps1. Editado pelo DGTA Launcher.',
-        ('; Acoes: ' + ($AcoesPad.Keys -join ', ')), "toques = $($a.toques)")
+        ('; Acoes: ' + ($AcoesPad.Keys -join ', ')), "toques = $($a.toques)", "dpad = $($a.dpad)", "mira_clique = $($a.mira_clique)")
     foreach ($k in $Direcoes.Keys) { $txt += "$k = $($a[$k])" }
     [IO.File]::WriteAllLines($AtalhosIni, [string[]]$txt, (New-Object Text.UTF8Encoding $false))
 }
@@ -959,6 +960,7 @@ function Update-Teclas {
     $sens = 1.0; try { $sens = [double]::Parse(($v['sensitivity'] -replace ',', '.'), [Globalization.CultureInfo]::InvariantCulture) } catch {}
     foreach ($r in $ui.PainelSens.Children) { $r.IsChecked = ([math]::Abs([double]$r.Tag - $sens) -lt 0.01) }
     $ui.ChkInverter.IsChecked = ($v['invert_y'] -eq '1')
+    $ui.ChkMiraClique.IsChecked = ((Read-Atalhos).mira_clique -eq '1')
 }
 function Stop-Captura { $script:capturando = $null; Update-Teclas }
 function Set-Captura([string]$nome) {
@@ -976,6 +978,7 @@ foreach ($x in 0.5, 0.75, 1.0, 1.25, 1.5, 2.0) {
     $r.Add_Click({ param($s) Set-Tecla 'sensitivity' ([double]$s.Tag).ToString([Globalization.CultureInfo]::InvariantCulture); $ui.TxtTeclasAviso.Text = 'Sensibilidade salva.' })
     [void]$ui.PainelSens.Children.Add($r)
 }
+$ui.ChkMiraClique.Add_Click({ $script:atalhos = Read-Atalhos; $script:atalhos.mira_clique = $(if ($ui.ChkMiraClique.IsChecked) { '1' } else { '0' }); $script:atalhos.dpad = $(if ($cfg.controle) { '1' } else { '0' }); Save-Atalhos $script:atalhos; $ui.TxtTeclasAviso.Text = 'Salvo. Vale na próxima vez que abrir o jogo.' })
 $ui.ChkInverter.Add_Click({ Set-Tecla 'invert_y' $(if ($ui.ChkInverter.IsChecked) { '1' } else { '0' }); $ui.TxtTeclasAviso.Text = 'Salvo.' })
 $ui.BtnTeclasPadrao.Add_Click({
     if (Test-Path $ControlsIni) { Copy-Item $ControlsIni "$ControlsIni.bak" -Force; Remove-Item $ControlsIni -Force }
@@ -1294,7 +1297,7 @@ $ui.BtnJogar.Add_Click({
     $ui.OverlaySub.Text = "$fechados programa(s) fechados • liberou {0:N1} GB de RAM" -f $liberou
     Update-Tela
     $argumentos = '--jogo "{0}" --dados "{1}" --perfil {2} --modo {3} --lembrete {4} --controle {5} --reabrir "{6}"' -f `
-        $JogoDir, $Dados, $cfg.perfil, $modo, [int]$cfg.lembrete, $(if ($cfg.controle) { 1 } else { 0 }), $(if ($cfg.reabrir) { $Vbs } else { '' })
+        $JogoDir, $Dados, $cfg.perfil, $modo, [int]$cfg.lembrete, $(if ($cfg.controle -or $script:atalhos.mira_clique -eq '1') { 1 } else { 0 }), $(if ($cfg.reabrir) { $Vbs } else { '' })
     Start-Process -FilePath $Vigia -ArgumentList $argumentos -WorkingDirectory $Raiz
 
     # Fecha assim que o jogo abrir (ou depois de 25 s, se ele demorar).
