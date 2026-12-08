@@ -1,11 +1,15 @@
 # Ajudante do CNF que roda junto com o jogo:
-#  1) Atalhos do controle: tocar varias vezes rapido no mesmo botao do D-pad aperta uma tecla.
-#       D-pad baixo 3x = F7 (primeira pessoa), cima 3x = F10 (menu do CNF), esquerda 3x = Alt+Enter, direita = nada
+#  1) Atalhos do controle: segurando L1 + R1, tocar 3x rapido no mesmo botao do D-pad aperta uma tecla.
+#       D-pad baixo = F7 (primeira pessoa), cima = F10 (menu do CNF), esquerda = Alt+Enter, direita = nada
+#     (segurar_lb_rb = 0 volta ao jeito antigo, so os toques no D-pad.)
 #  2) Mira por clique no mouse: um clique no botao direito abre a mira, outro clique fecha.
-#     Funciona segurando a tecla de mirar do CNF (aim_key do controls.ini, Z no perfil classico).
+#     Segura a tecla de mirar do CNF (aim_key do controls.ini, Z no perfil classico).
 #     A mira solta sozinha ao apertar F/E (entrar/sair de veiculo), Esc, P ou ao sair da janela do jogo.
+#  3) Mira de perto em primeira pessoa: ao comecar a mirar (LT do controle, botao direito ou mira por clique)
+#     estando em primeira pessoa, aperta R3 sozinho (tecla C = look_behind do CNF, que manda R3).
+#     A primeira pessoa e acompanhada pelo F7 (teclado ou atalho do D-pad) e pelo first_person do settings.ini.
 # Configuracao em atalhos-controle.ini (nesta pasta), que o DGTA Launcher edita:
-#   dpad = 1|0, mira_clique = 1|0, toques = 2..4, cima/baixo/esquerda/direita = acao
+#   dpad, segurar_lb_rb, mira_clique, mira_r3_1p = 1|0, toques = 2..4, cima/baixo/esquerda/direita = acao
 # Aberto pelo series-s-nvidia.cmd e pelo DGTA Launcher; espera o larp.exe abrir e fecha sozinho quando o jogo fecha.
 $ErrorActionPreference = 'Stop'
 
@@ -23,13 +27,22 @@ public static class PadF7 {
     [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vk);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
-    public const ushort DPAD_UP = 0x0001, DPAD_DOWN = 0x0002, DPAD_LEFT = 0x0004, DPAD_RIGHT = 0x0008;
-    public static bool ComboHeld(ushort combo) {
+    public const ushort DPAD_UP = 0x0001, DPAD_DOWN = 0x0002, DPAD_LEFT = 0x0004, DPAD_RIGHT = 0x0008, LB = 0x0100, RB = 0x0200;
+    // Botoes de todos os controles juntos (OR) e o maior gatilho esquerdo.
+    public static ushort Buttons; public static byte LeftTrigger;
+    static bool[] vivo = new bool[] { true, true, true, true };
+    static int volta = 0;
+    public static void Poll() {
+        ushort b = 0; byte lt = 0;
+        volta++;
         for (uint i = 0; i < 4; i++) {
+            // controle desconectado: so tenta de novo a cada ~1 s (XInput e lento nesses casos)
+            if (!vivo[i] && volta % 100 != 0) continue;
             XINPUT_STATE s;
-            if (XInputGetState(i, out s) == 0 && (s.Gamepad.wButtons & combo) == combo) return true;
+            vivo[i] = XInputGetState(i, out s) == 0;
+            if (vivo[i]) { b |= s.Gamepad.wButtons; if (s.Gamepad.bLeftTrigger > lt) lt = s.Gamepad.bLeftTrigger; }
         }
-        return false;
+        Buttons = b; LeftTrigger = lt;
     }
     public static bool Down(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
     public static uint ForegroundPid() { uint p; GetWindowThreadProcessId(GetForegroundWindow(), out p); return p; }
@@ -53,16 +66,19 @@ public static class PadF7 {
 $teclas = @{ 'F7' = 0x76; 'F8' = 0x77; 'F9' = 0x78; 'F10' = 0x79; 'ALT+ENTER' = 0x00; 'ESC' = 0x1B; 'PRINT' = 0x2C }
 
 # Configuracao
-$cfg = @{ cima = 'F10'; baixo = 'F7'; esquerda = 'ALT+ENTER'; direita = 'NADA'; toques = 3; janela_ms = 900; dpad = '1'; mira_clique = '0' }
+$cfg = @{ cima = 'F10'; baixo = 'F7'; esquerda = 'ALT+ENTER'; direita = 'NADA'; toques = 3; janela_ms = 900
+    dpad = '1'; segurar_lb_rb = '1'; mira_clique = '0'; mira_r3_1p = '0' }
 $ini = Join-Path $PSScriptRoot 'atalhos-controle.ini'
 if (Test-Path $ini) {
     foreach ($linha in Get-Content $ini) {
         $t = ($linha -replace '[;#].*$', '').Trim()
-        if ($t -match '^([a-z_]+)\s*=\s*(.+)$') { $cfg[$matches[1]] = $matches[2].Trim().ToUpper() }
+        if ($t -match '^([a-z_0-9]+)\s*=\s*(.+)$') { $cfg[$matches[1]] = $matches[2].Trim().ToUpper() }
     }
 }
 $toques = [math]::Max(2, [math]::Min(4, [int]$cfg.toques))
 $janelaMs = [math]::Max(400, [math]::Min(2000, [int]$cfg.janela_ms))
+$exigeLbRb = $cfg.segurar_lb_rb -ne '0'
+$ombros = [PadF7]::LB -bor [PadF7]::RB
 
 $botoes = [ordered]@{ cima = [PadF7]::DPAD_UP; baixo = [PadF7]::DPAD_DOWN; esquerda = [PadF7]::DPAD_LEFT; direita = [PadF7]::DPAD_RIGHT }
 $binds = @()
@@ -70,29 +86,41 @@ if ($cfg.dpad -ne '0') {
     foreach ($dir in $botoes.Keys) {
         $acao = [string]$cfg[$dir]
         if (-not $teclas.ContainsKey($acao)) { continue }   # NADA ou desconhecido
-        $binds += @{ Button = $botoes[$dir]; Key = $teclas[$acao]; Was = $false; Taps = New-Object System.Collections.Generic.List[datetime] }
+        $binds += @{ Button = [uint16]$botoes[$dir]; Key = $teclas[$acao]; Was = $false; Taps = New-Object System.Collections.Generic.List[datetime] }
     }
 }
 
-# Mira por clique: descobre a tecla de mirar do CNF (controls.ini -> aim_key; sem ele, Z do perfil classico)
+# Tecla de mirar do CNF (controls.ini -> aim_key; sem ele, Z do perfil classico) e tecla do R3 (look_behind, C)
 $mira = $cfg.mira_clique -eq '1'
+$miraR3 = $cfg.mira_r3_1p -eq '1'
 $vkMira = 0x5A   # Z
-if ($mira) {
-    $ci = Join-Path $PSScriptRoot 'controls.ini'
-    if (Test-Path $ci) {
-        foreach ($linha in Get-Content $ci) {
-            if ($linha -match '^\s*aim_key\s*=\s*([^;#]+)') {
-                foreach ($k in ($matches[1] -split ',')) {
-                    $k = $k.Trim().ToUpper()
-                    if ($k -match '^[A-Z0-9]$') { $vkMira = [int][char]$k; break }
-                    $nomes = @{ 'SPACE' = 0x20; 'TAB' = 0x09; 'CAPSLOCK' = 0x14; 'ALT' = 0x12; 'CTRL' = 0x11; 'SHIFT' = 0x10 }
-                    if ($nomes.ContainsKey($k)) { $vkMira = $nomes[$k]; break }
-                }
-            }
-        }
+$vkR3 = 0x43     # C
+$nomes = @{ 'SPACE' = 0x20; 'TAB' = 0x09; 'CAPSLOCK' = 0x14; 'ALT' = 0x12; 'CTRL' = 0x11; 'SHIFT' = 0x10 }
+function Get-Vk([string]$lista, [int]$padrao) {
+    foreach ($k in ($lista -split ',')) {
+        $k = $k.Trim().ToUpper()
+        if ($k -match '^[A-Z0-9]$') { return [int][char]$k }
+        if ($nomes.ContainsKey($k)) { return $nomes[$k] }
+    }
+    return $padrao
+}
+$ci = Join-Path $PSScriptRoot 'controls.ini'
+if (Test-Path $ci) {
+    foreach ($linha in Get-Content $ci) {
+        if ($linha -match '^\s*aim_key\s*=\s*([^;#]+)') { $vkMira = Get-Vk $matches[1] 0x5A }
+        if ($linha -match '^\s*look_behind\s*=\s*([^;#]+)') { $vkR3 = Get-Vk $matches[1] 0x43 }
     }
 }
-if (-not $binds.Count -and -not $mira) { exit 0 }
+if (-not $binds.Count -and -not $mira -and -not $miraR3) { exit 0 }
+
+# Primeira pessoa: comeca com o valor salvo no settings.ini e acompanha o F7
+$settings = Join-Path $PSScriptRoot 'data\7952987A\settings.ini'
+function Get-PrimeiraPessoaArq {
+    try { foreach ($l in [IO.File]::ReadAllLines($settings)) { if ($l -match '^\s*first_person\s*=\s*(\w+)') { return $matches[1].ToLower() } } } catch {}
+    return ''
+}
+$fpArq = Get-PrimeiraPessoaArq
+$primeiraPessoa = $fpArq -eq 'on'
 
 # Espera o jogo abrir (ate 3 minutos)
 $deadline = (Get-Date).AddMinutes(3)
@@ -102,26 +130,51 @@ while (-not ($jogo = Get-Process larp -ErrorAction SilentlyContinue | Select-Obj
 }
 $pidJogo = [uint32]$jogo.Id
 
-# Teclas que soltam a mira: F, E (veiculo), Esc, P (pausa)
+# Teclas que soltam a mira por clique: F, E (veiculo), Esc, P (pausa)
 $soltaMira = @(0x46, 0x45, 0x1B, 0x50)
-$mirando = $false; $direitoAntes = $false; $soltaAntes = $false
+$mirando = $false; $direitoAntes = $false; $soltaAntes = $false; $f7Antes = $false
+$mirandoAntes = $false; $r3Em = [datetime]::MaxValue; $ultimoArq = Get-Date
 function Stop-Mira { if ($script:mirando) { [PadF7]::KeyUp([byte]$vkMira); $script:mirando = $false } }
+function Switch-PrimeiraPessoa { $script:primeiraPessoa = -not $script:primeiraPessoa }
 
 try {
     while (-not $jogo.HasExited) {
         $agora = Get-Date
+        [PadF7]::Poll()
+        $bt = [PadF7]::Buttons
+        $naJanela = [PadF7]::ForegroundPid() -eq $pidJogo
+
+        # 1) D-pad 3x (segurando L1 + R1)
+        $ombrosOk = (-not $exigeLbRb) -or (($bt -band $ombros) -eq $ombros)
         foreach ($b in $binds) {
-            $held = [PadF7]::ComboHeld([uint16]$b.Button)
+            $held = ($bt -band $b.Button) -ne 0
             if ($held -and -not $b.Was) {
-                $b.Taps.Add($agora)
-                $b.Taps.RemoveAll([Predicate[datetime]]{ param($x) ($agora - $x).TotalMilliseconds -gt $janelaMs }) | Out-Null
-                if ($b.Taps.Count -ge $toques) { [PadF7]::PressKey([byte]$b.Key); $b.Taps.Clear() }
+                if ($ombrosOk) {
+                    $b.Taps.Add($agora)
+                    $b.Taps.RemoveAll([Predicate[datetime]]{ param($x) ($agora - $x).TotalMilliseconds -gt $janelaMs }) | Out-Null
+                    if ($b.Taps.Count -ge $toques) {
+                        [PadF7]::PressKey([byte]$b.Key); $b.Taps.Clear()
+                        if ($b.Key -eq 0x76) { Switch-PrimeiraPessoa }   # F7 pelo controle
+                    }
+                } else { $b.Taps.Clear() }
             }
             $b.Was = $held
         }
+
+        # F7 apertado no teclado tambem troca a primeira pessoa
+        $f7 = [PadF7]::Down(0x76)
+        if ($f7 -and -not $f7Antes -and $naJanela) { Switch-PrimeiraPessoa }
+        $f7Antes = $f7
+        # se o menu do CNF (F10) mudar a primeira pessoa, o settings.ini muda: segue o arquivo
+        if (($agora - $ultimoArq).TotalSeconds -ge 1) {
+            $ultimoArq = $agora
+            $v = Get-PrimeiraPessoaArq
+            if ($v -and $v -ne $fpArq) { $fpArq = $v; $primeiraPessoa = $v -eq 'on' }
+        }
+
+        # 2) Mira por clique
+        $direito = [PadF7]::Down(0x02)
         if ($mira) {
-            $naJanela = [PadF7]::ForegroundPid() -eq $pidJogo
-            $direito = [PadF7]::Down(0x02)
             $solta = $false; foreach ($k in $soltaMira) { if ([PadF7]::Down($k)) { $solta = $true } }
             if (-not $naJanela) { Stop-Mira }
             elseif ($direito -and -not $direitoAntes) {
@@ -129,7 +182,17 @@ try {
                 if ($mirando) { Stop-Mira } else { [PadF7]::KeyDown([byte]$vkMira); $mirando = $true }
             }
             elseif ($solta -and -not $soltaAntes) { Stop-Mira }
-            $direitoAntes = $direito; $soltaAntes = $solta
+            $soltaAntes = $solta
+        }
+        $direitoAntes = $direito
+
+        # 3) Mira de perto em primeira pessoa: R3 logo depois de comecar a mirar
+        if ($miraR3) {
+            $mirandoAgora = $naJanela -and ($mirando -or $direito -or [PadF7]::LeftTrigger -gt 60)
+            if ($mirandoAgora -and -not $mirandoAntes -and $primeiraPessoa) { $r3Em = $agora.AddMilliseconds(220) }
+            if (-not $mirandoAgora) { $r3Em = [datetime]::MaxValue }
+            if ($agora -ge $r3Em) { [PadF7]::PressKey([byte]$vkR3); $r3Em = [datetime]::MaxValue }
+            $mirandoAntes = $mirandoAgora
         }
         Start-Sleep -Milliseconds 10
     }

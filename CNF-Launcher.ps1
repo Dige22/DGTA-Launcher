@@ -40,6 +40,8 @@ $EntradaIni = Join-Path $JogoDir 'data\7952987A\menu_style.ini'     # opcoes do 
 $AtalhosIni = Join-Path $JogoDir 'atalhos-controle.ini'             # atalhos do D-pad (controle-f7.ps1)
 $ControlsIni = Join-Path $JogoDir 'controls.ini'                    # teclado e mouse do CNF
 $ControlsEx  = Join-Path $JogoDir 'controls.example.ini'
+$GraficosIni = Join-Path $JogoDir 'data\7952987A\settings.ini'           # opcoes graficas do CNF (as mesmas do F10)
+$OptionsIni  = Join-Path $JogoDir 'options.ini'
 $UpdScript = Join-Path $Raiz 'atualizar-cnf.ps1'                    # procura, baixa e instala versoes novas do CNF
 $UpdStatus = Join-Path $Dados 'atualizacao-status.json'
 $UpdInfo   = Join-Path $Dados 'atualizacao-info.json'
@@ -351,6 +353,7 @@ function Format-Quando([datetime]$d) {
               <Ellipse x:Name="PontoAtualizar" Width="8" Height="8" Fill="#3DDC84" Margin="6,1,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
             </StackPanel>
           </Button>
+          <Button x:Name="BtnGraficos" Style="{StaticResource Link}" Content="Gráficos"/>
           <Button x:Name="BtnControles" Style="{StaticResource Link}" Content="Controles"/>
           <Button x:Name="BtnLog" Style="{StaticResource Link}" Content="Log"/>
           <Button x:Name="BtnFundo" Style="{StaticResource Link}" Content="Trocar fundo"/>
@@ -585,11 +588,12 @@ function Format-Quando([datetime]$d) {
 
               <TextBlock Text="ATALHOS DO D-PAD" Style="{StaticResource Label}" Margin="0,0,0,4"/>
               <TextBlock Style="{StaticResource Sub}" TextWrapping="Wrap" Margin="0,0,0,10"
-                         Text="Toque rápido várias vezes no mesmo botão do D-pad para apertar a tecla escolhida."/>
+                         Text="Segurando L1 + R1, toque rápido várias vezes no mesmo botão do D-pad para apertar a tecla escolhida."/>
               <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                 <TextBlock Text="Toques:" Foreground="#E0D6EE" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,6"/>
                 <WrapPanel x:Name="PainelToques"/>
               </StackPanel>
+              <CheckBox x:Name="ChkLbRb" Style="{StaticResource Chave}" Margin="0,0,0,10" Content="Só funciona segurando L1 + R1 (evita apertar sem querer)"/>
               <StackPanel x:Name="ListaAtalhos"/>
               <TextBlock x:Name="TxtAtalhosAviso" Style="{StaticResource Sub}" TextWrapping="Wrap" Margin="0,8,0,0"/>
               <TextBlock Style="{StaticResource Sub}" TextWrapping="Wrap" Margin="0,14,0,0" Foreground="#8E7FA6"
@@ -606,6 +610,7 @@ function Format-Quando([datetime]$d) {
               </StackPanel>
               <CheckBox x:Name="ChkInverter" DockPanel.Dock="Top" Style="{StaticResource Chave}" Content="Inverter o eixo Y do mouse" Margin="0,0,0,8"/>
               <CheckBox x:Name="ChkMiraClique" DockPanel.Dock="Top" Style="{StaticResource Chave}" Margin="0,0,0,12" Content="Mirar com um clique (botão direito: clica abre a mira, clica de novo fecha)"/>
+              <CheckBox x:Name="ChkMiraR3" DockPanel.Dock="Top" Style="{StaticResource Chave}" Margin="0,-4,0,12" Content="Em primeira pessoa, mirar já na mira de perto (R3 automático)" ToolTip="Ao começar a mirar em primeira pessoa (botão direito, mira por clique ou LT do controle), aperta o R3 sozinho."/>
               <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
                 <Button x:Name="BtnTeclasPadrao" DockPanel.Dock="Right" Style="{StaticResource Seletor}" Content="Restaurar teclas padrão"/>
                 <TextBlock x:Name="TxtTeclasAviso" Style="{StaticResource Sub}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"/>
@@ -615,6 +620,32 @@ function Format-Quando([datetime]$d) {
               </ScrollViewer>
             </DockPanel>
           </Grid>
+        </DockPanel>
+      </Border>
+    </Grid>
+
+    <!-- Graficos -->
+    <Grid x:Name="PainelGraficos" Background="#CC000000" Visibility="Collapsed">
+      <Border Style="{StaticResource Card}" Background="#F2160C26" Width="780" Height="640" VerticalAlignment="Center" Padding="26,20">
+        <DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,2">
+            <Button x:Name="BtnGraficosX" DockPanel.Dock="Right" Style="{StaticResource Link}">
+              <TextBlock Text="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="11"/>
+            </Button>
+            <TextBlock Text="Gráficos" FontSize="22" FontWeight="Bold" VerticalAlignment="Center"/>
+          </DockPanel>
+          <TextBlock DockPanel.Dock="Top" Style="{StaticResource Sub}" TextWrapping="Wrap" Margin="0,0,0,12"
+                     Text="As principais opções de imagem e desempenho do CNF. Tudo é salvo na hora e vale na próxima vez que o jogo abrir (com o jogo aberto, use o menu F10)."/>
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <TextBlock Text="PRONTOS:" Style="{StaticResource Label}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <Button x:Name="BtnGrafFps" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Mais FPS"/>
+            <Button x:Name="BtnGrafEquil" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Equilibrado"/>
+            <Button x:Name="BtnGrafBonito" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Mais bonito"/>
+            <TextBlock x:Name="TxtGrafAviso" Foreground="#3DDC84" FontSize="12.5" VerticalAlignment="Center" TextWrapping="Wrap"/>
+          </DockPanel>
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="ListaGraficos"/>
+          </ScrollViewer>
         </DockPanel>
       </Border>
     </Grid>
@@ -819,18 +850,18 @@ $ui.TxtEntradaDica.Text = $EntradasDica[$script:entrada]
 
 # ---------- Atalhos do D-pad (atalhos-controle.ini, lido pelo controle-f7.ps1) ----------
 function Read-Atalhos {
-    $a = @{ cima = 'F10'; baixo = 'F7'; esquerda = 'ALT+ENTER'; direita = 'NADA'; toques = '3'; dpad = '1'; mira_clique = '0' }
+    $a = @{ cima = 'F10'; baixo = 'F7'; esquerda = 'ALT+ENTER'; direita = 'NADA'; toques = '3'; dpad = '1'; segurar_lb_rb = '1'; mira_clique = '0'; mira_r3_1p = '0' }
     if (Test-Path $AtalhosIni) {
         foreach ($l in Get-Content $AtalhosIni) {
             $t = ($l -replace '[;#].*$', '').Trim()
-            if ($t -match '^([a-z_]+)\s*=\s*(.+)$') { $a[$matches[1]] = $matches[2].Trim().ToUpper() }
+            if ($t -match '^([a-z_0-9]+)\s*=\s*(.+)$') { $a[$matches[1]] = $matches[2].Trim().ToUpper() }
         }
     }
     return $a
 }
 function Save-Atalhos($a) {
     $txt = @('; Atalhos extras do controle (D-pad), lidos pelo controle-f7.ps1. Editado pelo DGTA Launcher.',
-        ('; Acoes: ' + ($AcoesPad.Keys -join ', ')), "toques = $($a.toques)", "dpad = $($a.dpad)", "mira_clique = $($a.mira_clique)")
+        ('; Acoes: ' + ($AcoesPad.Keys -join ', ')), "toques = $($a.toques)", "dpad = $($a.dpad)", "segurar_lb_rb = $($a.segurar_lb_rb)", "mira_clique = $($a.mira_clique)", "mira_r3_1p = $($a.mira_r3_1p)")
     foreach ($k in $Direcoes.Keys) { $txt += "$k = $($a[$k])" }
     [IO.File]::WriteAllLines($AtalhosIni, [string[]]$txt, (New-Object Text.UTF8Encoding $false))
 }
@@ -851,7 +882,7 @@ function Update-Atalhos {
         $acao = [string]$script:atalhos[$dir]
         if (-not $AcoesPad.Contains($acao)) { $acao = 'NADA' }
         $btn = New-Object Windows.Controls.Button
-        $btn.Style = $janela.FindResource('Seletor'); $btn.Width = 230; $btn.Tag = $dir
+        $btn.Style = $janela.FindResource('Seletor'); $btn.Width = 200; $btn.Tag = $dir
         $sp = New-Object Windows.Controls.DockPanel
         $chev = New-Object Windows.Controls.TextBlock; $chev.Text = [char]0xE70D; $chev.FontFamily = 'Segoe MDL2 Assets'; $chev.FontSize = 9; $chev.VerticalAlignment = 'Center'; $chev.Margin = '8,0,0,0'
         [Windows.Controls.DockPanel]::SetDock($chev, 'Right')
@@ -871,7 +902,7 @@ function Update-Atalhos {
         [Windows.Controls.DockPanel]::SetDock($btn, 'Right')
         $ic = New-Object Windows.Controls.TextBlock; $ic.Text = $seta[$dir]; $ic.FontFamily = 'Segoe MDL2 Assets'; $ic.FontSize = 13; $ic.Foreground = New-Brush '#FF9F43'; $ic.VerticalAlignment = 'Center'; $ic.Margin = '0,0,10,0'
         [Windows.Controls.DockPanel]::SetDock($ic, 'Left')
-        $nome = New-Object Windows.Controls.TextBlock; $nome.Text = "$($Direcoes[$dir]) $($script:atalhos.toques)x"; $nome.FontSize = 13; $nome.VerticalAlignment = 'Center'
+        $nome = New-Object Windows.Controls.TextBlock; $nome.Text = $(if ($script:atalhos.segurar_lb_rb -ne '0') { 'L1+R1 + ' } else { '' }) + "$($Direcoes[$dir]) $($script:atalhos.toques)x"; $nome.FontSize = 13; $nome.VerticalAlignment = 'Center'
         [void]$linha.Children.Add($btn); [void]$linha.Children.Add($ic); [void]$linha.Children.Add($nome)
         [void]$ui.ListaAtalhos.Children.Add($linha)
     }
@@ -961,6 +992,7 @@ function Update-Teclas {
     foreach ($r in $ui.PainelSens.Children) { $r.IsChecked = ([math]::Abs([double]$r.Tag - $sens) -lt 0.01) }
     $ui.ChkInverter.IsChecked = ($v['invert_y'] -eq '1')
     $ui.ChkMiraClique.IsChecked = ((Read-Atalhos).mira_clique -eq '1')
+    $ui.ChkMiraR3.IsChecked = ((Read-Atalhos).mira_r3_1p -eq '1')
 }
 function Stop-Captura { $script:capturando = $null; Update-Teclas }
 function Set-Captura([string]$nome) {
@@ -979,6 +1011,8 @@ foreach ($x in 0.5, 0.75, 1.0, 1.25, 1.5, 2.0) {
     [void]$ui.PainelSens.Children.Add($r)
 }
 $ui.ChkMiraClique.Add_Click({ $script:atalhos = Read-Atalhos; $script:atalhos.mira_clique = $(if ($ui.ChkMiraClique.IsChecked) { '1' } else { '0' }); $script:atalhos.dpad = $(if ($cfg.controle) { '1' } else { '0' }); Save-Atalhos $script:atalhos; $ui.TxtTeclasAviso.Text = 'Salvo. Vale na próxima vez que abrir o jogo.' })
+$ui.ChkMiraR3.Add_Click({ $script:atalhos = Read-Atalhos; $script:atalhos.mira_r3_1p = $(if ($ui.ChkMiraR3.IsChecked) { '1' } else { '0' }); Save-Atalhos $script:atalhos; $ui.TxtTeclasAviso.Text = 'Salvo. Vale na próxima vez que abrir o jogo.' })
+$ui.ChkLbRb.Add_Click({ $script:atalhos.segurar_lb_rb = $(if ($ui.ChkLbRb.IsChecked) { '1' } else { '0' }); Save-Atalhos $script:atalhos; Update-Atalhos })
 $ui.ChkInverter.Add_Click({ Set-Tecla 'invert_y' $(if ($ui.ChkInverter.IsChecked) { '1' } else { '0' }); $ui.TxtTeclasAviso.Text = 'Salvo.' })
 $ui.BtnTeclasPadrao.Add_Click({
     if (Test-Path $ControlsIni) { Copy-Item $ControlsIni "$ControlsIni.bak" -Force; Remove-Item $ControlsIni -Force }
@@ -1004,6 +1038,7 @@ $janela.Add_PreviewMouseDown({
 function Show-Controles {
     $script:atalhos = Read-Atalhos
     foreach ($r in $ui.PainelToques.Children) { $r.IsChecked = ([int]$r.Tag -eq [int]$script:atalhos.toques) }
+    $ui.ChkLbRb.IsChecked = ($script:atalhos.segurar_lb_rb -ne '0')
     Update-Atalhos; Update-Teclas
     $ui.TxtTeclasAviso.Text = ''
     $ui.PainelControles.Visibility = 'Visible'
@@ -1297,7 +1332,7 @@ $ui.BtnJogar.Add_Click({
     $ui.OverlaySub.Text = "$fechados programa(s) fechados • liberou {0:N1} GB de RAM" -f $liberou
     Update-Tela
     $argumentos = '--jogo "{0}" --dados "{1}" --perfil {2} --modo {3} --lembrete {4} --controle {5} --reabrir "{6}"' -f `
-        $JogoDir, $Dados, $cfg.perfil, $modo, [int]$cfg.lembrete, $(if ($cfg.controle -or $script:atalhos.mira_clique -eq '1') { 1 } else { 0 }), $(if ($cfg.reabrir) { $Vbs } else { '' })
+        $JogoDir, $Dados, $cfg.perfil, $modo, [int]$cfg.lembrete, $(if ($cfg.controle -or $script:atalhos.mira_clique -eq '1' -or $script:atalhos.mira_r3_1p -eq '1') { 1 } else { 0 }), $(if ($cfg.reabrir) { $Vbs } else { '' })
     Start-Process -FilePath $Vigia -ArgumentList $argumentos -WorkingDirectory $Raiz
 
     # Fecha assim que o jogo abrir (ou depois de 25 s, se ele demorar).
@@ -1331,6 +1366,99 @@ $ui.BtnFundo.Add_Click({
     Save-Config; Set-Fundo
 })
 
+# ---------- Graficos ----------
+# As mesmas opcoes do menu F10 do CNF (data\7952987A\settings.ini) e o limite de FPS do options.ini.
+$Graficos = @(
+    @{ chave = 'frame_generation'; arq = 's'; nome = 'Frame gen'; dica = 'Cria quadros extras entre os reais: parece mais fluido, mas não aumenta o FPS real e pode deixar a câmera estranha ao girar rápido.'
+        op = [ordered]@{ 'off' = 'Desligado'; '2x' = '2x'; '3x' = '3x'; '4x' = '4x' } }
+    @{ chave = 'upscaler'; arq = 's'; nome = 'Upscaler'; dica = 'Quem aumenta a imagem até 1080p. DLSS é da NVIDIA e tem a melhor qualidade.'
+        op = [ordered]@{ 'dlss' = 'DLSS'; 'fsr' = 'FSR' } }
+    @{ chave = 'upscaler_mode'; arq = 's'; nome = 'Qualidade do DLSS'; dica = 'Tamanho em que a placa desenha antes de aumentar. Menor = mais FPS, imagem um pouco mais suave.'
+        op = [ordered]@{ 'quality' = 'Qualidade'; 'balanced' = 'Equilibrado'; 'performance' = 'Desempenho'; 'ultra performance' = 'Ultra desempenho' } }
+    @{ chave = 'texture_detail'; arq = 's'; nome = 'Texturas'; dica = 'Abaixar evita estourar a memória da placa (6 GB), o que causa as travadas longas.'
+        op = [ordered]@{ 'full' = 'Máximo'; '1 level down' = '1 nível abaixo'; '2 levels down' = '2 níveis abaixo' } }
+    @{ chave = 'reflex'; arq = 's'; nome = 'NVIDIA Reflex'; dica = 'Diminui o atraso entre o mouse/controle e a tela. Boost também segura a placa no clock máximo (esquenta mais).'
+        op = [ordered]@{ 'off' = 'Desligado'; 'on' = 'Ligado'; 'boost' = 'Boost' } }
+    @{ chave = 'motion_blur'; arq = 's'; nome = 'Desfoque de movimento'; dica = 'Borrão ao mexer a câmera.'
+        op = [ordered]@{ 'off' = 'Desligado'; 'on' = 'Ligado' } }
+    @{ chave = 'frame_rate'; arq = 'o'; nome = 'Limite de FPS'; dica = 'O máximo que o jogo tenta alcançar (30 é o do próprio jogo).'
+        op = [ordered]@{ '30' = '30'; '40' = '40'; '60' = '60' } }
+)
+$GrafProntos = @{
+    fps    = @{ frame_generation = 'off'; upscaler = 'dlss'; upscaler_mode = 'performance'; texture_detail = '1 level down'; reflex = 'on'; motion_blur = 'off' }
+    equil  = @{ frame_generation = 'off'; upscaler = 'dlss'; upscaler_mode = 'balanced'; texture_detail = '1 level down'; reflex = 'on'; motion_blur = 'off' }
+    bonito = @{ upscaler = 'dlss'; upscaler_mode = 'quality'; texture_detail = 'full'; reflex = 'on'; motion_blur = 'off' }
+}
+function Get-ArqGrafico([string]$arq) { if ($arq -eq 'o') { $OptionsIni } else { $GraficosIni } }
+function Get-Grafico([string]$chave, [string]$arq) {
+    $p = Get-ArqGrafico $arq
+    if (Test-Path $p) {
+        foreach ($l in [IO.File]::ReadAllLines($p)) { if ($l -match ('^\s*' + [regex]::Escape($chave) + '\s*=\s*(.*?)\s*$')) { return $matches[1] } }
+    }
+    return ''
+}
+function Set-Grafico([string]$chave, [string]$valor, [string]$arq) {
+    $p = Get-ArqGrafico $arq
+    if (-not (Test-Path $p)) { return }
+    $t = [IO.File]::ReadAllText($p)
+    $re = '(?m)^[ \t]*' + [regex]::Escape($chave) + '[ \t]*=.*?(?=\r?$)'
+    if ([regex]::IsMatch($t, $re)) { $t = [regex]::Replace($t, $re, "$chave = $valor", 1) }
+    elseif ($t -match '(?m)^\[picture\][ \t]*\r?$') { $t = [regex]::Replace($t, '(?m)^\[picture\][ \t]*(?=\r?$)', "[picture]`n$chave = $valor", 1) }
+    else { $t = $t.TrimEnd() + "`n$chave = $valor`n" }
+    [IO.File]::WriteAllText($p, $t, (New-Object Text.UTF8Encoding $false))
+}
+$script:grafPilulas = @{}; $script:grafCarregando = $false
+function Show-GrafSalvo([string]$txt) {
+    if (Get-Process larp -ErrorAction SilentlyContinue) { $ui.TxtGrafAviso.Foreground = New-Brush '#FFB86B'; $ui.TxtGrafAviso.Text = 'Salvo. O jogo está aberto: vale quando abrir de novo (ou mude pelo F10).' }
+    else { $ui.TxtGrafAviso.Foreground = New-Brush '#3DDC84'; $ui.TxtGrafAviso.Text = $txt }
+}
+foreach ($g in $Graficos) {
+    $linha = New-Object Windows.Controls.DockPanel
+    $linha.Margin = '0,0,0,14'
+    $esq = New-Object Windows.Controls.StackPanel
+    $esq.Width = 300; $esq.Margin = '0,0,16,0'
+    $t1 = New-Object Windows.Controls.TextBlock
+    $t1.Text = $g.nome; $t1.FontSize = 14; $t1.FontWeight = 'SemiBold'
+    $t2 = New-Object Windows.Controls.TextBlock
+    $t2.Text = $g.dica; $t2.FontSize = 11.5; $t2.Foreground = New-Brush '#A99BBE'; $t2.TextWrapping = 'Wrap'; $t2.Margin = '0,2,0,0'
+    [void]$esq.Children.Add($t1); [void]$esq.Children.Add($t2)
+    [Windows.Controls.DockPanel]::SetDock($esq, 'Left')
+    $wrap = New-Object Windows.Controls.WrapPanel
+    $wrap.VerticalAlignment = 'Center'
+    $lista = @()
+    foreach ($k in $g.op.Keys) {
+        $r = New-Object Windows.Controls.RadioButton
+        $r.Style = $pilulaStyle; $r.GroupName = 'graf_' + $g.chave; $r.Content = $g.op[$k]; $r.Margin = '0,0,6,6'
+        $r.Tag = @{ chave = $g.chave; valor = $k; arq = $g.arq }
+        $r.Add_Checked({ param($s) if ($script:grafCarregando) { return }; Set-Grafico $s.Tag.chave $s.Tag.valor $s.Tag.arq; Show-GrafSalvo 'Salvo.' })
+        [void]$wrap.Children.Add($r); $lista += $r
+    }
+    $script:grafPilulas[$g.chave] = $lista
+    [void]$linha.Children.Add($esq); [void]$linha.Children.Add($wrap)
+    [void]$ui.ListaGraficos.Children.Add($linha)
+}
+function Update-Graficos {
+    $script:grafCarregando = $true
+    try {
+        foreach ($g in $Graficos) {
+            $v = (Get-Grafico $g.chave $g.arq).ToLower()
+            foreach ($r in $script:grafPilulas[$g.chave]) { $r.IsChecked = ($r.Tag.valor -eq $v) }
+        }
+    } finally { $script:grafCarregando = $false }
+}
+function Set-GrafPronto([string]$qual, [string]$nome) {
+    foreach ($k in $GrafProntos[$qual].Keys) { Set-Grafico $k $GrafProntos[$qual][$k] 's' }
+    Update-Graficos; Show-GrafSalvo "Aplicado: $nome."
+}
+function Show-Graficos { $ui.TxtGrafAviso.Text = ''; Update-Graficos; $ui.PainelGraficos.Visibility = 'Visible' }
+$ui.BtnGraficos.Add_Click({ Show-Graficos })
+$ui.BtnGraficosX.Add_Click({ $ui.PainelGraficos.Visibility = 'Collapsed' })
+$ui.BtnGrafFps.Add_Click({ Set-GrafPronto 'fps' 'Mais FPS' })
+$ui.BtnGrafEquil.Add_Click({ Set-GrafPronto 'equil' 'Equilibrado' })
+$ui.BtnGrafBonito.Add_Click({ Set-GrafPronto 'bonito' 'Mais bonito' })
+$ui.BtnGrafFps.ToolTip = 'Frame gen desligado, DLSS Desempenho, texturas 1 nível abaixo, Reflex ligado'
+$ui.BtnGrafEquil.ToolTip = 'Frame gen desligado, DLSS Equilibrado, texturas 1 nível abaixo, Reflex ligado'
+$ui.BtnGrafBonito.ToolTip = 'DLSS Qualidade, texturas no máximo, Reflex ligado (o frame gen fica como está)'
 # ---------- Atualizar o CNF ----------
 # O trabalho pesado fica no atualizar-cnf.ps1 (roda escondido); aqui so mostramos o andamento.
 # Baixar pode ser automatico; instalar e sempre pelo botao, com confirmacao.
@@ -1410,6 +1538,8 @@ function Update-JogoDir {
     $script:JogoDir = $n.FullName
     $script:LogFile = Join-Path $JogoDir 'logs\play.log'
     $script:EntradaIni = Join-Path $JogoDir 'data\7952987A\menu_style.ini'
+    $script:GraficosIni = Join-Path $JogoDir 'data\7952987A\settings.ini'
+    $script:OptionsIni = Join-Path $JogoDir 'options.ini'
     $script:AtalhosIni = Join-Path $JogoDir 'atalhos-controle.ini'
     $script:ControlsIni = Join-Path $JogoDir 'controls.ini'
     $script:ControlsEx = Join-Path $JogoDir 'controls.example.ini'
@@ -1533,6 +1663,7 @@ if ($Captura) {
     $janela.Add_ContentRendered({
         if ($CapturaPainel -eq 'controles') { Show-Controles }
         if ($CapturaPainel -eq 'atualizar') { Show-Atualizar }
+        if ($CapturaPainel -eq 'graficos') { Show-Graficos }
         if ($CapturaPainel -eq 'diag') { $ss = @(Read-Sessoes); $dd = Find-Diag (Read-Diags) $ss[-1]; if ($dd) { Show-Diag $dd $ss[-1] } }
         Update-Tela
         $rtb = New-Object Windows.Media.Imaging.RenderTargetBitmap ([int]$janela.ActualWidth), ([int]$janela.ActualHeight), 96, 96, ([Windows.Media.PixelFormats]::Pbgra32)
