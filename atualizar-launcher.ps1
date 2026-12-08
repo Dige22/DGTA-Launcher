@@ -1,4 +1,5 @@
-﻿# Atualizador do proprio DGTA Launcher, a partir do repositorio publico no GitHub.
+﻿# Atualizador do proprio DGTA Launcher, a partir do repositorio (fechado) no GitHub.
+# O repositorio e privado: usa o login do GitHub CLI (gh auth token) deste PC. Sem ele, nao acha atualizacao.
 #
 #   atualizar-launcher.ps1 -Acao Procurar|Instalar -Dados <pasta dados> [-Cnf <pasta do CNF em uso>]
 #
@@ -12,7 +13,7 @@ param(
     [Parameter(Mandatory)][string]$Dados,
     [string]$Cnf = '',
     [string]$Raiz = $PSScriptRoot,                 # trocavel so para teste
-    [string]$Repo = 'Dige22/DGTA-Launcher-publico'
+    [string]$Repo = 'Dige22/DGTA-Launcher'
 )
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -33,8 +34,24 @@ function Set-Status([string]$estado, [string]$msg, [double]$progresso = -1) {
 }
 function Get-Atual { if (Test-Path $VersaoFile) { return (Get-Content $VersaoFile -TotalCount 1).Trim() }; return '' }
 
+function Get-Token {
+    # login do GitHub CLI deste PC (repositorio privado)
+    foreach ($g in @((Get-Command gh -ErrorAction SilentlyContinue).Source, "$env:ProgramFiles\GitHub CLI\gh.exe")) {
+        if ($g -and (Test-Path $g)) {
+            try { $tk = & $g auth token 2>$null | Select-Object -First 1; if ($tk) { return ([string]$tk).Trim() } } catch {}
+        }
+    }
+    return ''
+}
+$Token = Get-Token
+if ($Token) { $Cab['Authorization'] = "Bearer $Token" }
 function Get-Commits {
-    # Feed publico de commits (sem o limite de 60 consultas/hora da API); a API fica de reserva.
+    if ($Token) {
+        return @(Invoke-RestMethod "$Api/commits?per_page=30" -Headers $Cab -TimeoutSec 30 | ForEach-Object {
+                [pscustomobject]@{ sha = [string]$_.sha; data = [string]$_.commit.committer.date; msg = (([string]$_.commit.message) -split "`n")[0].Trim() }
+            })
+    }
+    # sem login: so funciona se o repositorio for publico (feed de commits, sem limite de consultas)
     try {
         $x = [xml](Invoke-WebRequest "https://github.com/$Repo/commits/main.atom" -UseBasicParsing -Headers @{ 'User-Agent' = 'DGTA-Launcher' } -TimeoutSec 30).Content
         $l = @($x.feed.entry | ForEach-Object {
@@ -43,9 +60,7 @@ function Get-Commits {
             })
         if ($l.Count) { return $l }
     } catch {}
-    @(Invoke-RestMethod "$Api/commits?per_page=30" -Headers $Cab -TimeoutSec 30 | ForEach-Object {
-            [pscustomobject]@{ sha = [string]$_.sha; data = [string]$_.commit.committer.date; msg = (([string]$_.commit.message) -split "`n")[0].Trim() }
-        })
+    throw 'sem acesso ao repositório do launcher (ele é fechado: precisa do login do GitHub do dono neste PC).'
 }
 function Find-Versao {
     $lista = @(Get-Commits)
@@ -93,7 +108,8 @@ try {
     New-Item -ItemType Directory -Force $tmp | Out-Null
     $zip = Join-Path $tmp 'launcher.zip'
     Set-Status 'rodando' 'Baixando o launcher novo...' 20
-    Invoke-WebRequest "https://codeload.github.com/$Repo/zip/$sha" -OutFile $zip -UseBasicParsing -Headers @{ 'User-Agent' = 'DGTA-Launcher' } -TimeoutSec 120
+    if ($Token) { Invoke-WebRequest "$Api/zipball/$sha" -OutFile $zip -UseBasicParsing -Headers @{ 'User-Agent' = 'DGTA-Launcher'; 'Authorization' = "Bearer $Token" } -TimeoutSec 120 }
+    else { Invoke-WebRequest "https://codeload.github.com/$Repo/zip/$sha" -OutFile $zip -UseBasicParsing -Headers @{ 'User-Agent' = 'DGTA-Launcher' } -TimeoutSec 120 }
     Set-Status 'rodando' 'Conferindo os arquivos...' 45
     Expand-Archive $zip (Join-Path $tmp 'x') -Force
     $src = @(Get-ChildItem (Join-Path $tmp 'x') -Directory)[0].FullName
@@ -124,7 +140,8 @@ try {
     # Copia: arquivos da raiz e pasta xinput-r3 para o launcher; para-a-pasta-do-CNF para a pasta do CNF
     Set-Status 'rodando' 'Instalando...' 75
     Get-ChildItem $src -File | Where-Object { $_.Name -ne '.gitignore' } | Copy-Item -Destination $Raiz -Force
-    foreach ($dir in Get-ChildItem $src -Directory | Where-Object { $_.Name -notin 'dados', 'cnf' }    # para-a-pasta-do-CNF fica tambem no launcher (usado para instalar o CNF do zero)) {
+    # para-a-pasta-do-CNF fica tambem no launcher (usado para instalar o CNF do zero)
+    foreach ($dir in Get-ChildItem $src -Directory | Where-Object { $_.Name -notin 'dados', 'cnf' }) {
         $dst = Join-Path $Raiz $dir.Name
         New-Item -ItemType Directory -Force $dst | Out-Null
         Copy-Item (Join-Path $dir.FullName '*') $dst -Recurse -Force
