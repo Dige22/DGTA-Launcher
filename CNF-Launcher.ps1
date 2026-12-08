@@ -45,6 +45,10 @@ $OptionsIni  = Join-Path $JogoDir 'options.ini'
 $UpdScript = Join-Path $Raiz 'atualizar-cnf.ps1'                    # procura, baixa e instala versoes novas do CNF
 $UpdStatus = Join-Path $Dados 'atualizacao-status.json'
 $UpdInfo   = Join-Path $Dados 'atualizacao-info.json'
+$LUpdScript = Join-Path $Raiz 'atualizar-launcher.ps1'               # atualiza o proprio launcher pelo GitHub
+$LUpdStatus = Join-Path $Dados 'launcher-upd-status.json'
+$LUpdInfo   = Join-Path $Dados 'launcher-upd-info.json'
+$LUpdVersao = Join-Path $Dados 'launcher-versao.txt'
 New-Item -ItemType Directory -Force $Dados | Out-Null
 $GameDir = 'C:\Jogos\GTA6.Xbox.v1.0.2.1'
 try { $GameDir = (Get-Content (Join-Path $JogoDir 'game-dir.txt') -TotalCount 1).Trim() } catch {}
@@ -76,7 +80,7 @@ $AcoesTeclado = [ordered]@{
 }
 
 # ---------- Configuracao ----------
-$cfg = @{ modo = 1; perfil = 'series-s-nvidia'; lembrete = 120; reabrir = $true; controle = $true; fundo = ''; auto_baixar = $true; ultima_busca = ''; janelona = $true; fechar_joy = $true }
+$cfg = @{ modo = 1; perfil = 'series-s-nvidia'; lembrete = 120; reabrir = $true; controle = $true; fundo = ''; auto_baixar = $true; ultima_busca = ''; ultima_busca_launcher = ''; janelona = $true; fechar_joy = $true }
 if (Test-Path $CfgFile) {
     try {
         $lido = Get-Content $CfgFile -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -670,14 +674,35 @@ function Format-Quando([datetime]$d) {
 
     <!-- Atualizar o CNF -->
     <Grid x:Name="PainelAtualizar" Background="#CC000000" Visibility="Collapsed">
-      <Border Style="{StaticResource Card}" Background="#F2160C26" Width="760" Height="620" VerticalAlignment="Center" Padding="26,20">
+      <Border Style="{StaticResource Card}" Background="#F2160C26" Width="760" Height="740" VerticalAlignment="Center" Padding="26,20">
         <DockPanel>
-          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,2">
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
             <Button x:Name="BtnAtualizarX" DockPanel.Dock="Right" Style="{StaticResource Link}">
               <TextBlock Text="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="11"/>
             </Button>
-            <TextBlock Text="Atualizar o CNF" FontSize="22" FontWeight="Bold" VerticalAlignment="Center"/>
+            <TextBlock Text="Atualizações" FontSize="22" FontWeight="Bold" VerticalAlignment="Center"/>
           </DockPanel>
+
+          <!-- O proprio DGTA Launcher -->
+          <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="16,10" Margin="0,0,0,16">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="BtnLauncherProcurar" Style="{StaticResource Link}" Content="Procurar" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                <Button x:Name="BtnLauncherAtualizar" Style="{StaticResource Jogar}" Width="190" Height="34">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE777;" FontFamily="Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <TextBlock Text="Atualizar launcher" FontSize="14" FontWeight="Bold"/>
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+              <StackPanel Margin="0,0,12,0">
+                <TextBlock Text="DGTA LAUNCHER" Style="{StaticResource Label}"/>
+                <TextBlock x:Name="TxtLauncherVer" Text="—" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="TxtLauncherSub" Style="{StaticResource Sub}" TextWrapping="Wrap" MaxHeight="54" TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+            </DockPanel>
+          </Border>
+          <TextBlock DockPanel.Dock="Top" Text="CNF" FontSize="17" FontWeight="Bold" Margin="0,0,0,2"/>
           <TextBlock DockPanel.Dock="Top" Style="{StaticResource Sub}" TextWrapping="Wrap" Margin="0,0,0,14"
                      Text="Procura a versão nova do CNF no GitHub (LarpCity). A instalação vai para uma pasta nova, com seus saves, configurações e cache, e a versão atual fica guardada como backup."/>
 
@@ -1607,8 +1632,10 @@ function Update-PainelAtualizar {
     $ui.BtnInstalar.IsEnabled = (-not $ocupado) -and $e -and $e.baixado
     $ui.BtnApagarAntigas.IsEnabled = (-not $ocupado) -and $antigas.Count -gt 0
     $ui.BtnGithub.IsEnabled = [bool]($e -and $e.info.pagina)
-    $ui.PontoAtualizar.Visibility = $(if ($e -and $e.tem_nova) { 'Visible' } else { 'Collapsed' })
-    $ui.BtnAtualizar.ToolTip = $(if ($e -and $e.baixado) { "CNF $($e.info.nova) baixado: pronto para instalar" } elseif ($e -and $e.tem_nova) { "Saiu o CNF $($e.info.nova)" } else { 'Procurar atualização do CNF' })
+    $li = Get-LauncherEstado
+    $ui.PontoAtualizar.Visibility = $(if (($e -and $e.tem_nova) -or $li) { 'Visible' } else { 'Collapsed' })
+    $ui.BtnAtualizar.ToolTip = $(if ($e -and $e.baixado) { "CNF $($e.info.nova) baixado: pronto para instalar" } elseif ($e -and $e.tem_nova) { "Saiu o CNF $($e.info.nova)" } elseif ($li) { 'Tem atualização do DGTA Launcher' } else { 'Procurar atualizações' })
+    Update-CardLauncher
     if (-not $ocupado) {
         $ui.BarraAtualizar.Visibility = 'Collapsed'
         if (-not $ui.TxtAtualizarStatus.Text) {
@@ -1699,6 +1726,97 @@ function Find-AtualizadorRodando {
     } catch {}
     return $false
 }
+# ---------- Atualizacao do proprio launcher (repositorio publico no GitHub) ----------
+# Procurar e automatico (1x por hora); atualizar e sempre pelo botao, com confirmacao.
+$script:lupdProc = $null; $script:lupdAcao = ''; $script:lupdSilencioso = $false; $script:lupdMsg = $null
+function Get-LauncherEstado {
+    # devolve a info da busca so quando tem versao nova
+    $i = Read-UpdJson $LUpdInfo
+    if ($i -and $i.tem_nova -and $i.nova) { return $i }
+    return $null
+}
+function Get-LauncherVerTexto([string]$sha, [string]$data) {
+    if (-not $sha) { return 'versão desconhecida' }
+    $d = try { ' de ' + ([datetime]$data).ToLocalTime().ToString('dd/MM/yyyy HH:mm', $ptBR) } catch { '' }
+    return 'versão ' + $sha.Substring(0, [math]::Min(7, $sha.Length)) + $d
+}
+function Update-CardLauncher {
+    $i = Read-UpdJson $LUpdInfo
+    $ocupado = $null -ne $script:lupdProc
+    $tem = [bool]($i -and $i.tem_nova)
+    $atual = $(if (Test-Path $LUpdVersao) { (Get-Content $LUpdVersao -TotalCount 1).Trim() } else { '' })
+    $ui.TxtLauncherVer.Text = $(if ($tem) { 'Tem atualização!  (' + (Get-LauncherVerTexto $i.nova $i.nova_data) + ')' } else { 'Instalado: ' + (Get-LauncherVerTexto $atual $(if ($i -and $i.atual -eq $atual) { $i.nova_data } else { '' })) })
+    $ui.TxtLauncherVer.Foreground = New-Brush $(if ($tem) { '#3DDC84' } else { '#FFFFFF' })
+    if ($script:lupdMsg) { $ui.TxtLauncherSub.Text = $script:lupdMsg[0]; $ui.TxtLauncherSub.Foreground = New-Brush $script:lupdMsg[1] }
+    elseif ($tem) {
+        $n = @($i.notas)
+        $ui.TxtLauncherSub.Text = $(if ($n.Count) { 'O que mudou: ' + (($n | Select-Object -First 3 | ForEach-Object { ($_ -replace '^\S+\s+\S+\s+', '') }) -join '  ·  ') } else { 'Versão nova disponível.' })
+        $ui.TxtLauncherSub.Foreground = New-Brush '#B8AECB'
+    } elseif ($i) {
+        $ui.TxtLauncherSub.Text = 'Está na versão mais nova. Última busca: ' + $(try { ([datetime]$i.verificado).ToString('dd/MM HH:mm', $ptBR) } catch { '?' }) + '.'
+        $ui.TxtLauncherSub.Foreground = New-Brush '#B8AECB'
+    } else { $ui.TxtLauncherSub.Text = 'Ainda não procurou.'; $ui.TxtLauncherSub.Foreground = New-Brush '#B8AECB' }
+    $ui.TxtLauncherSub.ToolTip = $(if ($tem -and @($i.notas).Count) { (@($i.notas) -join "`n") } else { $null })
+    $ui.BtnLauncherProcurar.IsEnabled = -not $ocupado
+    $ui.BtnLauncherAtualizar.IsEnabled = (-not $ocupado) -and $tem
+}
+function Start-AtualizarLauncher([string]$acao, [switch]$Silencioso) {
+    if ($script:lupdProc -or -not (Test-Path $LUpdScript)) { return }
+    Remove-Item $LUpdStatus -Force -ErrorAction SilentlyContinue
+    $arg = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -Acao {1} -Dados "{2}" -Cnf "{3}"' -f $LUpdScript, $acao, $Dados, $JogoDir
+    $script:lupdProc = Start-Process powershell.exe -ArgumentList $arg -WindowStyle Hidden -PassThru
+    $script:lupdAcao = $acao; $script:lupdSilencioso = [bool]$Silencioso
+    $script:lupdMsg = @($(if ($acao -eq 'Instalar') { 'Atualizando o launcher...' } else { 'Procurando atualização do launcher...' }), '#E0D6EE')
+    if ($acao -eq 'Instalar') { $ui.BtnJogar.IsEnabled = $false }
+    Update-PainelAtualizar
+    $script:lupdTimer.Start()
+}
+function Complete-AtualizarLauncher($st) {
+    $acao = $script:lupdAcao; $silencioso = $script:lupdSilencioso
+    $script:lupdProc = $null; $script:lupdAcao = ''
+    $ok = $st -and $st.estado -eq 'ok'
+    $msg = $(if ($st -and $st.mensagem) { [string]$st.mensagem } else { 'O atualizador do launcher parou sem responder. Tente de novo.' })
+    if ($acao -eq 'Procurar') { $cfg.ultima_busca_launcher = (Get-Date).ToString('s'); Save-Config }
+    $script:lupdMsg = $(if ($ok -and $acao -eq 'Procurar') { $null } else { @($msg, $(if ($ok) { '#3DDC84' } else { '#FF6B6B' })) })
+    if (-not $ok -and $silencioso) { $script:lupdMsg = $null }
+    if (-not $ok -and -not $silencioso) { $ui.Aviso.Visibility = 'Collapsed'; Show-Aviso $msg }
+    $script:rodando = $null; Update-Rodando
+    Update-PainelAtualizar
+    if ($ok -and $acao -eq 'Instalar' -and (Read-UpdJson $LUpdInfo).atual) {
+        # reabre o launcher ja na versao nova
+        Restart-Launcher; return
+    }
+    if ($ok -and $acao -eq 'Procurar') { Show-AvisoLauncher }
+}
+function Show-AvisoLauncher {
+    $i = Get-LauncherEstado
+    if (-not $i -or $ui.Aviso.Visibility -eq 'Visible' -or $ui.PainelAtualizar.Visibility -eq 'Visible') { return }
+    Show-Aviso 'Saiu uma versão nova do DGTA Launcher.' -Atualizar
+}
+function Restart-Launcher {
+    $vbs = Join-Path $Raiz 'Abrir-Launcher.vbs'
+    try { $mutex.ReleaseMutex() } catch {}
+    if (Test-Path $vbs) { Start-Process wscript.exe -ArgumentList ('"{0}"' -f $vbs) }
+    $janela.Close()
+}
+$script:lupdTimer = New-Object Windows.Threading.DispatcherTimer
+$script:lupdTimer.Interval = [TimeSpan]::FromMilliseconds(500)
+$script:lupdTimer.Add_Tick({
+    $st = Read-UpdJson $LUpdStatus
+    if ($st -and $st.estado -eq 'rodando' -and $st.mensagem) { $script:lupdMsg = @([string]$st.mensagem, '#E0D6EE'); Update-CardLauncher }
+    if (-not $script:lupdProc -or $script:lupdProc.HasExited) { $this.Stop(); Complete-AtualizarLauncher $st }
+})
+$ui.BtnLauncherProcurar.Add_Click({ Start-AtualizarLauncher 'Procurar' })
+$ui.BtnLauncherAtualizar.Add_Click({
+    if (Get-Process larp -ErrorAction SilentlyContinue) { $script:lupdMsg = @('Feche o jogo antes de atualizar o launcher.', '#FFB86B'); Update-CardLauncher; return }
+    $i = Get-LauncherEstado; if (-not $i) { return }
+    $txt = "Atualizar o DGTA Launcher para a " + (Get-LauncherVerTexto $i.nova $i.nova_data) + "?"
+    $n = @($i.notas); if ($n.Count) { $txt += "`n`nO que mudou:`n  " + (($n | Select-Object -First 12) -join "`n  ") }
+    $txt += "`n`nSuas configurações, histórico e controles continuam. O launcher atual fica guardado como backup e ele reabre sozinho no final."
+    if ([Windows.MessageBox]::Show($janela, $txt, 'Atualizar o DGTA Launcher', 'YesNo', 'Question') -ne 'Yes') { return }
+    Start-AtualizarLauncher 'Instalar'
+})
+
 function Show-Atualizar { Update-PainelAtualizar; $ui.PainelAtualizar.Visibility = 'Visible' }
 $ui.BtnAtualizar.Add_Click({ Show-Atualizar })
 $ui.BtnAvisoAtualizar.Add_Click({ $ui.Aviso.Visibility = 'Collapsed'; Show-Atualizar })
@@ -1750,6 +1868,11 @@ $janela.Add_Loaded({
             $e = Get-UpdEstado
             if ($e -and $e.tem_nova -and -not $e.baixado -and $cfg.auto_baixar) { Start-Atualizador 'Baixar' -Silencioso } else { Show-AvisoAtualizacao }
         }
+    }
+    # Atualizacao do launcher: tambem no maximo 1 vez por hora
+    if (-not $Captura) {
+        $ul = $null; try { $ul = [datetime]$cfg.ultima_busca_launcher } catch {}
+        if (-not $ul -or ((Get-Date) - $ul).TotalMinutes -ge 60) { Start-AtualizarLauncher 'Procurar' -Silencioso } else { Show-AvisoLauncher }
     }
     # Diagnostico que faltou (depois da janela aparecer, para nao atrasar a abertura)
     $janela.Dispatcher.BeginInvoke([Action] { if (Update-DiagFaltando @(Read-Sessoes)) { [void](Update-Stats) } }, [Windows.Threading.DispatcherPriority]::ApplicationIdle) | Out-Null

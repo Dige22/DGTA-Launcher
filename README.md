@@ -10,6 +10,7 @@ O que ele faz:
 - Escolhe o modo de controle (automático, controle ou teclado e mouse) e configura as teclas.
 - Atalhos no D-pad do controle (tocar 3x: primeira pessoa, menu do CNF, tela cheia).
 - Procura, baixa e instala atualizações do CNF. O download pode ser automático, mas a instalação é sempre você quem decide.
+- Sabe atualizar ele mesmo: em **Atualizações > Atualizar launcher** ele baixa a versão nova deste repositório, guarda um backup em `dados\launcher-backup` e reabre. Suas configurações não são mexidas.
 
 > O jogo e o CNF **não** vêm aqui. Este repositório tem só o launcher.
 
