@@ -124,7 +124,7 @@ try {
     # Copia: arquivos da raiz e pasta xinput-r3 para o launcher; para-a-pasta-do-CNF para a pasta do CNF
     Set-Status 'rodando' 'Instalando...' 75
     Get-ChildItem $src -File | Where-Object { $_.Name -ne '.gitignore' } | Copy-Item -Destination $Raiz -Force
-    foreach ($dir in Get-ChildItem $src -Directory | Where-Object { $_.Name -notin 'para-a-pasta-do-CNF', 'dados' }) {
+    foreach ($dir in Get-ChildItem $src -Directory | Where-Object { $_.Name -notin 'dados', 'cnf' }    # para-a-pasta-do-CNF fica tambem no launcher (usado para instalar o CNF do zero)) {
         $dst = Join-Path $Raiz $dir.Name
         New-Item -ItemType Directory -Force $dst | Out-Null
         Copy-Item (Join-Path $dir.FullName '*') $dst -Recurse -Force

@@ -24,6 +24,12 @@ O que ele faz:
 
 O launcher usa sozinho a pasta `CNF-Larp-v*` mais nova que estiver em `C:\Jogos`.
 
+**Sem CNF instalado?** O launcher mesmo instala: abra ele, vá em **Atualizações > Instalar** e escolha a pasta do jogo.
+Ele usa o zip do CNF que estiver em `C:\Jogos\CNF-Launcher\cnf\` ou baixa a versão mais nova do GitHub da LarpCity.
+
+**Mandar para um amigo com o CNF junto:** rode o `criar-pacote-amigo.ps1`. Ele cria `DGTA-Launcher-para-amigo.zip` na área de trabalho,
+com o launcher, o zip do CNF da pasta `cnf\` e um `LEIA-ME.txt`. Suas configurações e histórico não vão junto.
+
 ## Instalação
 
 1. Clique em **Code > Download ZIP** aqui no GitHub e extraia para `C:\Jogos\CNF-Launcher`.

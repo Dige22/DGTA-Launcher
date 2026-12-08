@@ -3,12 +3,14 @@
 # o zip FULL de Windows NVIDIA (-windows-nvidia-FULL.zip, ou -windows-FULL.zip desde a v1.2.0); AMD e Linux ficam de fora.
 # Diferente dele, instala numa pasta NOVA (C:\Jogos\CNF-Larp-vX.Y.Z) e guarda a anterior como backup.
 #
-#   atualizar-cnf.ps1 -Acao Procurar|Baixar|Instalar|ApagarAntigas -Dados <pasta dados do launcher>
+#   atualizar-cnf.ps1 -Acao Procurar|Baixar|Instalar|ApagarAntigas|PrimeiraInstalacao -Dados <pasta dados do launcher> [-JogoPasta <pasta do jogo>]
+# PrimeiraInstalacao: PC sem CNF nenhum. Usa o zip que veio junto com o launcher (pasta cnf\) ou baixa do GitHub.
 # Escreve o andamento em <Dados>\atualizacao-status.json (o launcher le esse arquivo para mostrar o progresso).
 param(
-    [Parameter(Mandatory)][ValidateSet('Procurar', 'Baixar', 'Instalar', 'ApagarAntigas')][string]$Acao,
+    [Parameter(Mandatory)][ValidateSet('Procurar', 'Baixar', 'Instalar', 'ApagarAntigas', 'PrimeiraInstalacao')][string]$Acao,
     [Parameter(Mandatory)][string]$Dados,
     [string]$Jogos = 'C:\Jogos',
+    [string]$JogoPasta = '',      # PrimeiraInstalacao: pasta do jogo (a que tem o game_scarlett_master.exe)
     [switch]$Teste      # testes: nao mexe no registro nem no atalho da area de trabalho
 )
 $ErrorActionPreference = 'Stop'
@@ -96,6 +98,60 @@ function Find-Atualizacao {
     }
     throw 'nenhuma versão do CNF para Windows NVIDIA encontrada no GitHub.'
 }
+function Expand-CnfZip([string]$zip) {
+    # Extrai para uma pasta temporaria em $Jogos, tirando a pasta de fora do zip (Larp\). Devolve a pasta.
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $tmp = Join-Path $Jogos ('_cnf_tmp_' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+    $z = [IO.Compression.ZipFile]::OpenRead($zip)
+    try {
+        $exes = @($z.Entries | Where-Object { ($_.FullName -replace '\\', '/') -match '(^|/)bin/larp\.exe$' })
+        if ($exes.Count -ne 1) { throw 'o zip não tem exatamente um bin\larp.exe.' }
+        $prefixo = ($exes[0].FullName -replace '\\', '/') -replace 'bin/larp\.exe$', ''
+        $base = [IO.Path]::GetFullPath($tmp) + '\'
+        foreach ($e in $z.Entries) {
+            $nome = ($e.FullName -replace '\\', '/')
+            if (-not $nome.StartsWith($prefixo, [StringComparison]::OrdinalIgnoreCase)) { continue }
+            $rel = $nome.Substring($prefixo.Length)
+            if (-not $rel) { continue }
+            $alvo = [IO.Path]::GetFullPath((Join-Path $tmp ($rel -replace '/', '\')))
+            if (-not $alvo.StartsWith($base, [StringComparison]::OrdinalIgnoreCase)) { throw "caminho perigoso no zip: $($e.FullName)" }
+            if ($nome.EndsWith('/')) { New-Item -ItemType Directory -Force $alvo | Out-Null; continue }
+            New-Item -ItemType Directory -Force (Split-Path $alvo) | Out-Null
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $alvo, $true)
+        }
+    } finally { $z.Dispose() }
+    return $tmp
+}
+function Save-CnfZip($rel) {
+    # Baixa o zip da versao com progresso e confere o SHA-256. Devolve o caminho.
+    $zip = Join-Path $PastaDown $rel.arquivo
+    $parte = "$zip.parte"
+    # baixa com progresso
+    $req = [Net.HttpWebRequest]::Create($rel.url)
+    $req.UserAgent = 'DGTA-Launcher'; $req.Timeout = 30000; $req.ReadWriteTimeout = 60000
+    $resp = $req.GetResponse()
+    $total = $resp.ContentLength; if ($total -le 0) { $total = $rel.tamanho }
+    $in = $resp.GetResponseStream(); $out = [IO.File]::Create($parte)
+    try {
+        $buf = New-Object byte[] 262144; $feito = 0L; $ultimo = [datetime]::MinValue
+        while (($n = $in.Read($buf, 0, $buf.Length)) -gt 0) {
+            $out.Write($buf, 0, $n); $feito += $n
+            if (((Get-Date) - $ultimo).TotalMilliseconds -gt 400) {
+                $ultimo = Get-Date
+                Set-Status 'rodando' ("Baixando {0}: {1:N0} de {2:N0} MB" -f $rel.tag, ($feito / 1MB), ($total / 1MB)) ([math]::Round(100.0 * $feito / $total, 1))
+            }
+        }
+    } finally { $out.Close(); $in.Close(); $resp.Close() }
+    if ((Get-Item $parte).Length -ne $rel.tamanho) { Remove-Item $parte -Force; throw 'o download veio incompleto. Tente de novo.' }
+    if ($rel.sha256) {
+        Set-Status 'rodando' 'Conferindo o arquivo baixado...' 100
+        $h = (Get-FileHash $parte -Algorithm SHA256).Hash
+        if ($h -ne $rel.sha256) { Remove-Item $parte -Force; throw 'o arquivo baixado não bate com o código publicado no GitHub (pode estar corrompido). Tente de novo.' }
+    }
+    Move-Item $parte $zip -Force
+    if ($rel.sha256) { Set-Content (Join-Path $PastaDown ($rel.arquivo + '.ok')) $rel.sha256 }
+    return $zip
+}
 function Get-RelSalvo {
     # A ultima busca salva (evita consultar o GitHub de novo a cada passo).
     if (-not (Test-Path $InfoFile)) { return $null }
@@ -142,32 +198,7 @@ try {
             Set-Status 'rodando' 'Preparando o download...' 0
             $rel = Get-RelSalvo
             if (-not $rel) { $rel = Find-Atualizacao }
-            $zip = Join-Path $PastaDown $rel.arquivo
-            $parte = "$zip.parte"
-            # baixa com progresso
-            $req = [Net.HttpWebRequest]::Create($rel.url)
-            $req.UserAgent = 'DGTA-Launcher'; $req.Timeout = 30000; $req.ReadWriteTimeout = 60000
-            $resp = $req.GetResponse()
-            $total = $resp.ContentLength; if ($total -le 0) { $total = $rel.tamanho }
-            $in = $resp.GetResponseStream(); $out = [IO.File]::Create($parte)
-            try {
-                $buf = New-Object byte[] 262144; $feito = 0L; $ultimo = [datetime]::MinValue
-                while (($n = $in.Read($buf, 0, $buf.Length)) -gt 0) {
-                    $out.Write($buf, 0, $n); $feito += $n
-                    if (((Get-Date) - $ultimo).TotalMilliseconds -gt 400) {
-                        $ultimo = Get-Date
-                        Set-Status 'rodando' ("Baixando {0}: {1:N0} de {2:N0} MB" -f $rel.tag, ($feito / 1MB), ($total / 1MB)) ([math]::Round(100.0 * $feito / $total, 1))
-                    }
-                }
-            } finally { $out.Close(); $in.Close(); $resp.Close() }
-            if ((Get-Item $parte).Length -ne $rel.tamanho) { Remove-Item $parte -Force; throw 'o download veio incompleto. Tente de novo.' }
-            if ($rel.sha256) {
-                Set-Status 'rodando' 'Conferindo o arquivo baixado...' 100
-                $h = (Get-FileHash $parte -Algorithm SHA256).Hash
-                if ($h -ne $rel.sha256) { Remove-Item $parte -Force; throw 'o arquivo baixado não bate com o código publicado no GitHub (pode estar corrompido). Tente de novo.' }
-            }
-            Move-Item $parte $zip -Force
-            if ($rel.sha256) { Set-Content (Join-Path $PastaDown ($rel.arquivo + '.ok')) $rel.sha256 }
+            $zip = Save-CnfZip $rel
             # downloads antigos saem
             Get-ChildItem $PastaDown -File | Where-Object { $_.Name -ne $rel.arquivo -and $_.Name -ne ($rel.arquivo + '.ok') } | Remove-Item -Force -ErrorAction SilentlyContinue
             Write-Json (Get-InfoCompleta $rel) $InfoFile
@@ -196,26 +227,7 @@ try {
 
             # 1. extrai (tirando a pasta de fora, como o Americas Launcher) e confere o larp.exe
             Set-Status 'rodando' 'Extraindo a versão nova...' 5
-            Add-Type -AssemblyName System.IO.Compression.FileSystem
-            $tmp = Join-Path $Jogos ('_cnf_tmp_' + [guid]::NewGuid().ToString('N').Substring(0, 8))
-            $z = [IO.Compression.ZipFile]::OpenRead($zip)
-            try {
-                $exes = @($z.Entries | Where-Object { ($_.FullName -replace '\\', '/') -match '(^|/)bin/larp\.exe$' })
-                if ($exes.Count -ne 1) { throw 'o zip não tem exatamente um bin\larp.exe.' }
-                $prefixo = ($exes[0].FullName -replace '\\', '/') -replace 'bin/larp\.exe$', ''
-                $base = [IO.Path]::GetFullPath($tmp) + '\'
-                foreach ($e in $z.Entries) {
-                    $nome = ($e.FullName -replace '\\', '/')
-                    if (-not $nome.StartsWith($prefixo, [StringComparison]::OrdinalIgnoreCase)) { continue }
-                    $rel = $nome.Substring($prefixo.Length)
-                    if (-not $rel) { continue }
-                    $alvo = [IO.Path]::GetFullPath((Join-Path $tmp ($rel -replace '/', '\')))
-                    if (-not $alvo.StartsWith($base, [StringComparison]::OrdinalIgnoreCase)) { throw "caminho perigoso no zip: $($e.FullName)" }
-                    if ($nome.EndsWith('/')) { New-Item -ItemType Directory -Force $alvo | Out-Null; continue }
-                    New-Item -ItemType Directory -Force (Split-Path $alvo) | Out-Null
-                    [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $alvo, $true)
-                }
-            } finally { $z.Dispose() }
+            $tmp = Expand-CnfZip $zip
             if ($info.sha256_exe -and (Get-FileHash (Join-Path $tmp 'bin\larp.exe') -Algorithm SHA256).Hash -ne $info.sha256_exe) {
                 Remove-Item $tmp -Recurse -Force; throw 'o larp.exe extraído não bate com o código publicado.'
             }
@@ -291,6 +303,67 @@ try {
             if ($info.cache -match 'recompila') { $msg += ' Na primeira abertura ele vai recompilar shaders: deixe no menu até terminar.' }
             $script:novaParcial = $null
             Set-Status 'ok' ($msg + $aviso) 100
+        }
+
+        'PrimeiraInstalacao' {
+            if (Get-Process larp -ErrorAction SilentlyContinue) { throw 'o jogo está aberto.' }
+            if (Get-Instaladas) { throw "já tem um CNF instalado em $Jogos. Use Procurar/Baixar/Instalar para atualizar." }
+            $JogoPasta = $JogoPasta.Trim().Trim('"')
+            if (-not $JogoPasta -or -not (Test-Path (Join-Path $JogoPasta 'game_scarlett_master.exe'))) { throw 'a pasta escolhida não é a do jogo (precisa ter o game_scarlett_master.exe).' }
+            New-Item -ItemType Directory -Force $Jogos | Out-Null
+
+            # 1. o zip: o que veio junto com o launcher (pasta cnf\) ou um ja baixado; senao baixa do GitHub
+            Set-Status 'rodando' 'Procurando o zip do CNF...' 0
+            $locais = @(Get-ChildItem (Join-Path $Raiz 'cnf'), $PastaDown -Filter 'larp-v*-windows*-FULL.zip' -File -ErrorAction SilentlyContinue |
+                    Where-Object { Get-Versao ($_.Name -replace '^larp-', '' -replace '-windows.*$', '') } |
+                    Sort-Object { Get-Versao ($_.Name -replace '^larp-', '' -replace '-windows.*$', '') } -Descending)
+            $zip = $null; $tag = ''
+            foreach ($l in $locais) {
+                $shaArq = "$($l.FullName).sha256"
+                if (Test-Path $shaArq) {
+                    Set-Status 'rodando' "Conferindo $($l.Name)..." 2
+                    if ((Get-FileHash $l.FullName -Algorithm SHA256).Hash -ne (Get-Content $shaArq -TotalCount 1).Trim().ToUpper()) { continue }
+                }
+                $zip = $l.FullName; $tag = 'v' + (Get-Versao ($l.Name -replace '^larp-', '' -replace '-windows.*$', '')); break
+            }
+            $baixou = $false
+            if (-not $zip) {
+                Set-Status 'rodando' 'Procurando a versão mais nova no GitHub...' 0
+                $rel = Find-Atualizacao
+                $zip = Save-CnfZip $rel; $tag = $rel.tag; $baixou = $true
+            }
+
+            # 2. extrai numa pasta nova
+            $nova = Join-Path $Jogos ('CNF-Larp-' + $tag)
+            if (Test-Path $nova) { throw "a pasta $nova já existe." }
+            $livre = (Get-PSDrive ($Jogos.Substring(0, 1))).Free
+            if ($livre -lt 12GB) { throw ("pouco espaço no disco: deixe pelo menos 12 GB livres (o cache de shaders cresce uns 8 GB). Tem {0:N1} GB." -f ($livre / 1GB)) }
+            Set-Status 'rodando' "Extraindo o CNF $tag..." 60
+            $tmp = Expand-CnfZip $zip
+            Move-Item $tmp $nova
+            $script:novaParcial = $nova
+
+            # 3. pasta do jogo, arquivos do DGTA (ajudante do controle, Series S NVIDIA, DLL do R3) e placa NVIDIA
+            Set-Status 'rodando' 'Configurando...' 90
+            (Resolve-Path $JogoPasta).Path | Set-Content -Encoding utf8 (Join-Path $nova 'game-dir.txt')
+            $extras = Join-Path $Raiz 'para-a-pasta-do-CNF'
+            if (Test-Path $extras) { Copy-Item (Join-Path $extras '*') $nova -Recurse -Force }
+            if (-not $Teste) { & reg.exe add 'HKCU\Software\Microsoft\DirectX\UserGpuPreferences' /v (Join-Path $nova 'bin\larp.exe') /t REG_SZ /d 'GpuPreference=2;' /f | Out-Null }
+            # atalho do launcher na area de trabalho (se ainda nao tiver)
+            $vbs = Join-Path $Raiz 'Abrir-Launcher.vbs'
+            $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'DGTA Launcher.lnk'
+            if (-not $Teste -and (Test-Path $vbs) -and -not (Test-Path $lnk)) {
+                try {
+                    $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+                    $s.TargetPath = Join-Path $env:WINDIR 'System32\wscript.exe'; $s.Arguments = '"' + $vbs + '"'; $s.WorkingDirectory = $Raiz
+                    if (Test-Path (Join-Path $Raiz 'icone.ico')) { $s.IconLocation = Join-Path $Raiz 'icone.ico' }
+                    $s.Save()
+                } catch {}
+            }
+            if ($baixou) { Remove-Item $zip, "$zip.ok" -Force -ErrorAction SilentlyContinue }
+            $script:novaParcial = $null
+            try { $rs = Get-RelSalvo; if ($rs) { Write-Json (Get-InfoCompleta $rs) $InfoFile } } catch {}
+            Set-Status 'ok' "CNF $tag instalado! Na primeira vez que abrir, o jogo compila os shaders (pode levar 30 a 60 minutos no menu): deixe terminar." 100
         }
 
         'ApagarAntigas' {

@@ -1374,6 +1374,7 @@ $ui.BtnPreviaX.Add_Click({ $ui.Previa.Visibility = 'Collapsed' })
 function Get-RamLivreGB { [double](Get-CimInstance Win32_OperatingSystem -Property FreePhysicalMemory).FreePhysicalMemory / 1MB }
 $ui.BtnJogar.Add_Click({
     if (Get-Process larp -ErrorAction SilentlyContinue) { return }
+    if (-not (Test-CnfInstalado)) { Show-Atualizar; return }
     $modo = [int]$cfg.modo
     $joy = [bool]$ui.ChkJoy.IsChecked
     Save-Config
@@ -1635,13 +1636,14 @@ $script:updProc = $null; $script:updAcao = ''; $script:updSilencioso = $false
 $ptBR = [Globalization.CultureInfo]::GetCultureInfo('pt-BR')
 function Read-UpdJson([string]$arq) { if (Test-Path $arq) { try { return (Get-Content $arq -Raw -Encoding UTF8 | ConvertFrom-Json) } catch {} }; return $null }
 function Get-VerNum([string]$s) { try { return [version](($s -replace '^.*?v?(\d+(\.\d+)+).*$', '$1')) } catch { return $null } }
-function Get-VerInstalada { 'v' + ((Split-Path $JogoDir -Leaf) -replace '^CNF-Larp-v', '') }
+function Test-CnfInstalado { Test-Path (Join-Path $JogoDir 'bin\larp.exe') }
+function Get-VerInstalada { if (-not (Test-CnfInstalado)) { return 'não instalado' }; 'v' + ((Split-Path $JogoDir -Leaf) -replace '^CNF-Larp-v', '') }
 function Get-UpdEstado {
     # Junta a ultima busca salva com a versao que esta instalada agora.
     $i = Read-UpdJson $UpdInfo
     if (-not $i -or -not $i.nova) { return $null }
     $vn = Get-VerNum $i.nova; $va = Get-VerNum (Get-VerInstalada)
-    $nova = [bool]($vn -and $va -and $vn -gt $va)
+    $nova = [bool]($vn -and $va -and $vn -gt $va) -and (Test-CnfInstalado)
     [pscustomobject]@{ info = $i; tem_nova = $nova; baixado = ($nova -and [bool]$i.baixado -and (Test-Path ([string]$i.zip))) }
 }
 function ConvertFrom-Notas([string]$t) {
@@ -1676,7 +1678,7 @@ function Update-PainelAtualizar {
     }
     $ui.BtnProcurar.IsEnabled = -not $ocupado
     $ui.BtnBaixar.IsEnabled = (-not $ocupado) -and $e -and $e.tem_nova -and -not $e.baixado
-    $ui.BtnInstalar.IsEnabled = (-not $ocupado) -and $e -and $e.baixado
+    $ui.BtnInstalar.IsEnabled = (-not $ocupado) -and (($e -and $e.baixado) -or -not (Test-CnfInstalado))
     $ui.BtnApagarAntigas.IsEnabled = (-not $ocupado) -and $antigas.Count -gt 0
     $ui.BtnGithub.IsEnabled = [bool]($e -and $e.info.pagina)
     $li = Get-LauncherEstado
@@ -1687,7 +1689,8 @@ function Update-PainelAtualizar {
         $ui.BarraAtualizar.Visibility = 'Collapsed'
         if (-not $ui.TxtAtualizarStatus.Text) {
             $ui.TxtAtualizarStatus.Foreground = New-Brush '#E0D6EE'
-            $ui.TxtAtualizarStatus.Text = $(if (-not $e) { 'Clique em "Procurar agora" para ver se tem versão nova.' }
+            $ui.TxtAtualizarStatus.Text = $(if (-not (Test-CnfInstalado)) { 'O CNF ainda não está instalado neste PC. Clique em Instalar e escolha a pasta do jogo (a que tem o game_scarlett_master.exe).' }
+                elseif (-not $e) { 'Clique em "Procurar agora" para ver se tem versão nova.' }
                 elseif ($e.baixado) { "O CNF $($e.info.nova) já está baixado e conferido. Quando quiser, clique em Instalar (com o jogo fechado)." }
                 elseif ($e.tem_nova) { "Tem versão nova: $($e.info.nova). Clique em Baixar." }
                 else { "Você já está na versão mais nova. Última busca: " + $(try { ([datetime]$e.info.verificado).ToString('dd/MM HH:mm', $ptBR) } catch { '?' }) + '.' })
@@ -1696,6 +1699,10 @@ function Update-PainelAtualizar {
 }
 function Show-AvisoAtualizacao {
     # Avisa na tela inicial, sem atropelar outro aviso (fim de sessao, erro).
+    if (-not (Test-CnfInstalado)) {
+        if ($ui.Aviso.Visibility -ne 'Visible' -and $ui.PainelAtualizar.Visibility -ne 'Visible') { Show-Aviso 'O CNF ainda não está instalado. Clique em Atualizar para instalar.' -Atualizar }
+        return
+    }
     $e = Get-UpdEstado
     if (-not $e -or -not $e.tem_nova -or $ui.Aviso.Visibility -eq 'Visible' -or $ui.PainelAtualizar.Visibility -eq 'Visible') { return }
     if ($e.baixado) { Show-Aviso "O CNF $($e.info.nova) já foi baixado e está pronto para instalar." -Atualizar }
@@ -1714,12 +1721,13 @@ function Update-JogoDir {
     $script:AtalhosIni = Join-Path $JogoDir 'atalhos-controle.ini'
     $script:ControlsIni = Join-Path $JogoDir 'controls.ini'
     $script:ControlsEx = Join-Path $JogoDir 'controls.example.ini'
+    try { $script:GameDir = (Get-Content (Join-Path $JogoDir 'game-dir.txt') -TotalCount 1).Trim() } catch {}
     $ui.TxtSubtitulo.Text = 'Build de Xbox Series rodando no PC  ·  CNF ' + ((Split-Path $JogoDir -Leaf) -replace '^CNF-Larp-', '')
 }
-function Start-Atualizador([string]$acao, [switch]$Silencioso) {
+function Start-Atualizador([string]$acao, [switch]$Silencioso, [string]$Extra = '') {
     if ($script:updProc -or -not (Test-Path $UpdScript)) { return }
     Remove-Item $UpdStatus -Force -ErrorAction SilentlyContinue
-    $arg = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -Acao {1} -Dados "{2}"' -f $UpdScript, $acao, $Dados
+    $arg = ('-NoProfile -ExecutionPolicy Bypass -File "{0}" -Acao {1} -Dados "{2}" ' -f $UpdScript, $acao, $Dados) + $Extra
     $script:updProc = Start-Process powershell.exe -ArgumentList $arg -WindowStyle Hidden -PassThru
     $script:updAcao = $acao; $script:updSilencioso = [bool]$Silencioso
     Watch-Atualizador
@@ -1727,7 +1735,8 @@ function Start-Atualizador([string]$acao, [switch]$Silencioso) {
 function Watch-Atualizador {
     if ($script:updAcao -eq 'Instalar') { $ui.BtnJogar.IsEnabled = $false }
     $ui.TxtAtualizarStatus.Foreground = New-Brush '#E0D6EE'
-    $ui.TxtAtualizarStatus.Text = $(switch ($script:updAcao) { 'Procurar' { 'Procurando atualização no GitHub...' } 'Baixar' { 'Preparando o download...' } 'Instalar' { 'Preparando a instalação...' } default { 'Trabalhando...' } })
+    if ($script:updAcao -eq 'PrimeiraInstalacao') { $ui.BtnJogar.IsEnabled = $false }
+    $ui.TxtAtualizarStatus.Text = $(switch ($script:updAcao) { 'Procurar' { 'Procurando atualização no GitHub...' } 'Baixar' { 'Preparando o download...' } { $_ -in 'Instalar', 'PrimeiraInstalacao' } { 'Preparando a instalação...' } default { 'Trabalhando...' } })
     $ui.BarraAtualizar.Visibility = 'Visible'; $ui.BarraAtualizar.IsIndeterminate = $true
     Update-PainelAtualizar
     $script:updTimer.Start()
@@ -1740,15 +1749,15 @@ function Complete-Atualizador($st) {
     $ui.TxtAtualizarStatus.Text = $msg
     $ui.TxtAtualizarStatus.Foreground = New-Brush $(if ($ok) { '#3DDC84' } else { '#FF6B6B' })
     if ($acao -eq 'Procurar') { $cfg.ultima_busca = (Get-Date).ToString('s'); Save-Config }
-    if ($acao -eq 'Instalar' -and $ok) { Update-JogoDir; $ui.Aviso.Visibility = 'Collapsed'; Show-Aviso $msg }
+    if ($acao -in 'Instalar', 'PrimeiraInstalacao' -and $ok) { Update-JogoDir; Update-Perfil; $ui.Aviso.Visibility = 'Collapsed'; Show-Aviso $msg }
     if (-not $ok -and -not $silencioso) { $ui.Aviso.Visibility = 'Collapsed'; Show-Aviso $msg }
     $script:rodando = $null; Update-Rodando        # libera o Jogar
     Update-PainelAtualizar
     $e = Get-UpdEstado
-    if ($ok -and $acao -eq 'Procurar' -and $e -and $e.tem_nova -and -not $e.baixado -and $cfg.auto_baixar) {
+    if ($ok -and $acao -eq 'Procurar' -and $e -and $e.tem_nova -and -not $e.baixado -and $cfg.auto_baixar -and (Test-CnfInstalado)) {
         Start-Atualizador 'Baixar' -Silencioso:$silencioso; return
     }
-    if ($ok -and $acao -ne 'Instalar') { Show-AvisoAtualizacao }
+    if ($ok -and $acao -notin 'Instalar', 'PrimeiraInstalacao') { Show-AvisoAtualizacao }
 }
 $script:updTimer = New-Object Windows.Threading.DispatcherTimer
 $script:updTimer.Interval = [TimeSpan]::FromMilliseconds(500)
@@ -1870,8 +1879,27 @@ $ui.BtnAvisoAtualizar.Add_Click({ $ui.Aviso.Visibility = 'Collapsed'; Show-Atual
 $ui.BtnAtualizarX.Add_Click({ $ui.PainelAtualizar.Visibility = 'Collapsed' })
 $ui.BtnProcurar.Add_Click({ Start-Atualizador 'Procurar' })
 $ui.BtnBaixar.Add_Click({ Start-Atualizador 'Baixar' })
+function Install-CnfPrimeira {
+    # PC sem CNF: escolhe a pasta do jogo e instala (zip que veio junto com o launcher, ou baixa do GitHub)
+    Add-Type -AssemblyName System.Windows.Forms
+    $dlg = New-Object Windows.Forms.FolderBrowserDialog
+    $dlg.Description = 'Escolha a pasta do jogo (a que tem o game_scarlett_master.exe)'
+    $dlg.ShowNewFolderButton = $false
+    if (Test-Path 'C:\Jogos') { $dlg.SelectedPath = 'C:\Jogos' }
+    if ($dlg.ShowDialog() -ne 'OK') { return }
+    $p = $dlg.SelectedPath
+    if (-not (Test-Path (Join-Path $p 'game_scarlett_master.exe'))) {
+        [void][Windows.MessageBox]::Show($janela, "Essa pasta não tem o game_scarlett_master.exe:`n$p`n`nEscolha a pasta onde estão os arquivos do jogo.", 'Instalar o CNF', 'OK', 'Warning'); return
+    }
+    $zipJunto = @(Get-ChildItem (Join-Path $Raiz 'cnf') -Filter 'larp-v*-windows*-FULL.zip' -File -ErrorAction SilentlyContinue | Select-Object -First 1)
+    $de = $(if ($zipJunto.Count) { "o zip que veio junto com o launcher ($($zipJunto[0].Name))" } else { 'o GitHub da LarpCity (download de uns 130 MB)' })
+    $txt = "Instalar o CNF em C:\Jogos?`n`nPasta do jogo: $p`nCNF: $de`n`nNa primeira vez que o jogo abrir ele compila os shaders: pode levar 30 a 60 minutos no menu."
+    if ([Windows.MessageBox]::Show($janela, $txt, 'Instalar o CNF', 'YesNo', 'Question') -ne 'Yes') { return }
+    Start-Atualizador 'PrimeiraInstalacao' -Extra ('-JogoPasta "{0}"' -f $p.TrimEnd('\'))
+}
 $ui.BtnInstalar.Add_Click({
     if (Get-Process larp -ErrorAction SilentlyContinue) { $ui.TxtAtualizarStatus.Foreground = New-Brush '#FFB86B'; $ui.TxtAtualizarStatus.Text = 'Feche o jogo antes de instalar.'; return }
+    if (-not (Test-CnfInstalado)) { Install-CnfPrimeira; return }
     $e = Get-UpdEstado; if (-not $e -or -not $e.baixado) { return }
     $txt = "Instalar o CNF $($e.info.nova)?`n`nVai para uma pasta nova, levando seus saves, configurações, controles e o cache de shaders. A versão atual ($(Get-VerInstalada)) continua guardada como backup.`n`nPode levar alguns minutos (o cache é grande)."
     if ($e.info.cache) { $txt += "`n`nCache: $($e.info.cache)" }
@@ -1913,7 +1941,7 @@ $janela.Add_Loaded({
         if (-not $ub -or ((Get-Date) - $ub).TotalMinutes -ge 60) { Start-Atualizador 'Procurar' -Silencioso }
         else {
             $e = Get-UpdEstado
-            if ($e -and $e.tem_nova -and -not $e.baixado -and $cfg.auto_baixar) { Start-Atualizador 'Baixar' -Silencioso } else { Show-AvisoAtualizacao }
+            if ($e -and $e.tem_nova -and -not $e.baixado -and $cfg.auto_baixar -and (Test-CnfInstalado)) { Start-Atualizador 'Baixar' -Silencioso } else { Show-AvisoAtualizacao }
         }
     }
     # Atualizacao do launcher: tambem no maximo 1 vez por hora
