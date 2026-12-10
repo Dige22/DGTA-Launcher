@@ -1,0 +1,2 @@
+﻿Arquivos que o DGTA Launcher coloca no VODKA quando instala do zero (não vêm no download do VODKA):
+bin\launch.ps1, bin\controles-vodka.ps1 e options.ini. O resto (controles, pasta do jogo, saves) vem do CNF.
