@@ -1,10 +1,11 @@
 ﻿# Aba Mods do DGTA Launcher: Z-ROX (menu de mods) e Coop (4PlayersCoop). Carregado pelo CNF-Launcher.ps1.
-# Nao mexe no VODKA nem no CNF: o Z-ROX comeca desligado, o Coop roda numa pasta separada e a copia de save
-# so LE o save de origem. Os mods nao vem junto: cada pessoa baixa o seu e aponta aqui.
+# O botao Jogar normal nunca usa mods. O VODKA com mods roda numa COPIA (C:\Jogos\VODKA-MODS), o Coop numa
+# pasta separada, e a copia de save so LE o save de origem. Os mods nao vem junto: cada pessoa baixa o seu e aponta aqui.
 # As escolhas ficam em dados\mods.json.
 
 $ModsFile = Join-Path $DadosRaiz 'mods.json'
-$script:mods = [ordered]@{ zrox = ''; zrox_cnf = $false; zrox_vodka = $false; coop = '' }
+$VodkaMods = 'C:\Jogos\VODKA-MODS'
+$script:mods = [ordered]@{ zrox = ''; zrox_junto = $false; coop = '' }
 try {
     $j = Get-Content $ModsFile -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json
     foreach ($k in @($script:mods.Keys)) { if ($null -ne $j.$k) { $script:mods[$k] = $j.$k } }
@@ -15,12 +16,24 @@ function Save-Mods { $script:mods | ConvertTo-Json | Set-Content $ModsFile -Enco
 <Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       Background="#CC000000" Visibility="Collapsed">
-  <Border x:Name="Caixa" Background="#F2160C26" CornerRadius="16" Width="720" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="26,20">
+  <Border x:Name="Caixa" Background="#F2160C26" CornerRadius="16" Width="720" MaxHeight="780" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="26,20">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel>
       <DockPanel>
         <Button x:Name="Fechar" DockPanel.Dock="Right" Content="Fechar"/>
         <TextBlock Text="Mods" FontSize="22" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
       </DockPanel>
+      <TextBlock x:Name="Aviso" Foreground="#FFB86B" Margin="0,8,0,0" TextWrapping="Wrap"/>
+
+      <TextBlock Text="VODKA com mods (para brincar)" FontSize="15" FontWeight="Bold" Foreground="White" Margin="0,14,0,4"/>
+      <TextBlock Text="Cópia separada do VODKA, com save próprio. O Jogar normal não muda. Sem os atalhos do D-pad." Foreground="#B9A8D0" TextWrapping="Wrap"/>
+      <TextBlock x:Name="VmStatus" Foreground="#E0D6EE" Margin="0,6,0,0" TextWrapping="Wrap"/>
+      <WrapPanel Margin="0,8,0,0">
+        <Button x:Name="VmJogar" Content="Jogar com mods"/>
+        <Button x:Name="VmCriar" Content="Criar cópia"/>
+        <Button x:Name="VmKerosene" Content="Instalar Kerosene (zip)"/>
+        <Button x:Name="VmBaixar" Content="Página do Kerosene"/>
+      </WrapPanel>
 
       <TextBlock Text="Z-ROX (menu de mods)" FontSize="15" FontWeight="Bold" Foreground="White" Margin="0,16,0,4"/>
       <TextBlock Text="Menu no jogo: F4 ou RB + D-pad esquerda. Só para um jogador. Faça backup do save." Foreground="#B9A8D0" TextWrapping="Wrap"/>
@@ -43,24 +56,25 @@ function Save-Mods { $script:mods | ConvertTo-Json | Set-Content $ModsFile -Enco
         <Button x:Name="CoopBaixar" Content="Página de download"/>
       </WrapPanel>
 
-      <TextBlock x:Name="Aviso" Foreground="#FFB86B" Margin="0,16,0,0" TextWrapping="Wrap"/>
     </StackPanel>
+    </ScrollViewer>
   </Border>
 </Grid>
 '@
 $painelMods = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xamlMods))
 $m = @{}
-foreach ($n in 'Fechar', 'ZroxArq', 'ZroxAuto', 'ZroxEscolher', 'ZroxAbrir', 'ZroxBaixar', 'CoopDir', 'CoopJogar', 'CoopEscolher', 'CoopSaveVodka', 'CoopSaveCnf', 'CoopBaixar', 'Aviso') { $m[$n] = $painelMods.FindName($n) }
+foreach ($n in 'Fechar', 'VmStatus', 'VmJogar', 'VmCriar', 'VmKerosene', 'VmBaixar', 'ZroxArq', 'ZroxAuto', 'ZroxEscolher', 'ZroxAbrir', 'ZroxBaixar', 'CoopDir', 'CoopJogar', 'CoopEscolher', 'CoopSaveVodka', 'CoopSaveCnf', 'CoopBaixar', 'Aviso') { $m[$n] = $painelMods.FindName($n) }
 $estiloLink = $janela.FindResource('Link'); $estiloSel = $janela.FindResource('Seletor')
 $m.Fechar.Style = $estiloLink
-foreach ($n in 'ZroxEscolher', 'ZroxAbrir', 'CoopJogar', 'CoopEscolher', 'CoopSaveVodka', 'CoopSaveCnf') { $m[$n].Style = $estiloSel; $m[$n].Margin = '0,0,8,8' }
-foreach ($n in 'ZroxBaixar', 'CoopBaixar') { $m[$n].Style = $estiloLink }
+foreach ($n in 'VmJogar', 'VmCriar', 'VmKerosene', 'ZroxEscolher', 'ZroxAbrir', 'CoopJogar', 'CoopEscolher', 'CoopSaveVodka', 'CoopSaveCnf') { $m[$n].Style = $estiloSel; $m[$n].Margin = '0,0,8,8' }
+foreach ($n in 'VmBaixar', 'ZroxBaixar', 'CoopBaixar') { $m[$n].Style = $estiloLink }
 $m.ZroxAuto.Style = $janela.FindResource('Chave')
 [Windows.Controls.Grid]::SetRowSpan($painelMods, 10); [Windows.Controls.Grid]::SetColumnSpan($painelMods, 10)
 [void]$ui.Raiz.Children.Add($painelMods)
 
 function Test-ZroxArq { $script:mods.zrox -and (Test-Path -LiteralPath $script:mods.zrox -PathType Leaf) }
-function Get-ChaveZrox { if ($Motor -eq 'vodka') { 'zrox_vodka' } else { 'zrox_cnf' } }
+function Test-VmPronta { Test-Path -LiteralPath (Join-Path $VodkaMods 'bin\launch.ps1') }
+function Test-VmKerosene { Test-Path -LiteralPath (Join-Path $VodkaMods 'bin\mods\ViceHook.dll') }
 
 # Devolve o que falta na pasta do coop ('' = tudo certo).
 function Test-PastaCoop([string]$p) {
@@ -81,9 +95,14 @@ function Test-PastaCoop([string]$p) {
 
 function Update-Mods {
     $m.ZroxArq.Text = $(if (Test-ZroxArq) { $script:mods.zrox } else { 'Nenhum Z-ROX.exe escolhido.' })
-    $nome = $(if ($Motor -eq 'vodka') { 'VODKA' } else { 'CNF' })
-    $m.ZroxAuto.Content = "Abrir junto com o jogo no $nome" + $(if ($Motor -eq 'vodka') { ' (não testado no VODKA)' } else { '' })
-    $m.ZroxAuto.IsChecked = [bool]$script:mods[(Get-ChaveZrox)]
+    $temVodka = Test-Path -LiteralPath (Join-Path $VodkaDir 'bin\launch.ps1')
+    $pronta = Test-VmPronta
+    $m.VmStatus.Text = $(if (-not $temVodka) { 'O VODKA não está instalado.' } elseif (-not $pronta) { 'Ainda sem cópia. Criar leva alguns minutos e ocupa espaço no disco.' } elseif (Test-VmKerosene) { 'Cópia pronta, com Kerosene (menu no jogo: F4).' } else { 'Cópia pronta, ainda sem o Kerosene.' })
+    $m.VmCriar.IsEnabled = $temVodka -and -not $pronta
+    $m.VmKerosene.IsEnabled = $pronta
+    $m.VmJogar.IsEnabled = $pronta
+    $m.ZroxAuto.Content = 'Abrir junto no "Jogar com mods" (não testado no VODKA)'
+    $m.ZroxAuto.IsChecked = [bool]$script:mods.zrox_junto
     $m.ZroxAuto.IsEnabled = [bool](Test-ZroxArq)
     $m.ZroxAbrir.IsEnabled = [bool](Test-ZroxArq)
     $falta = Test-PastaCoop $script:mods.coop
@@ -124,7 +143,7 @@ $m.ZroxEscolher.Add_Click({
         if ($dlg.ShowDialog($janela)) { $script:mods.zrox = $dlg.FileName; Save-Mods; Update-Mods }
     } catch { $m.Aviso.Text = $_.Exception.Message }
 })
-$m.ZroxAuto.Add_Click({ try { $script:mods[(Get-ChaveZrox)] = [bool]$m.ZroxAuto.IsChecked; Save-Mods } catch { $m.Aviso.Text = $_.Exception.Message } })
+$m.ZroxAuto.Add_Click({ try { $script:mods.zrox_junto = [bool]$m.ZroxAuto.IsChecked; Save-Mods } catch { $m.Aviso.Text = $_.Exception.Message } })
 $m.ZroxAbrir.Add_Click({
     try {
         if (-not (Get-Process larp -ErrorAction SilentlyContinue)) { $m.Aviso.Text = 'Abra o jogo primeiro.'; return }
@@ -154,11 +173,51 @@ $m.CoopSaveVodka.Add_Click({ try { Copy-SaveCoop $VodkaDir 'VODKA' } catch { $m.
 $m.CoopSaveCnf.Add_Click({ try { Copy-SaveCoop $CnfDir 'CNF' } catch { $m.Aviso.Text = 'Não deu para copiar o save: ' + $_.Exception.Message } })
 $m.CoopBaixar.Add_Click({ Start-Process 'https://github.com/vyksav/4PlayersCoop/releases' })
 
-# Segundo clique do Jogar (roda depois do original): so age se o Z-ROX estiver ligado para este motor.
-$ui.BtnJogar.Add_Click({
+# ---------- VODKA com mods (copia separada; o Jogar normal nunca passa por aqui) ----------
+$m.VmCriar.Add_Click({
     try {
-        if ($ui.Overlay.Visibility -ne 'Visible') { return }       # o Jogar original desistiu
-        if (-not $script:mods[(Get-ChaveZrox)] -or -not (Test-ZroxArq)) { return }
-        Start-Process powershell.exe -WindowStyle Hidden -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}" -Exe "{1}"' -f (Join-Path $Raiz 'zrox-abrir.ps1'), $script:mods.zrox)
-    } catch {}
+        if (Test-JogoRodando) { $m.Aviso.Text = 'Feche o jogo antes de criar a cópia.'; return }
+        Start-Process powershell.exe -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "{0}"' -f (Join-Path $Raiz 'mods-copiar.ps1'))
+        $m.Aviso.Text = 'Copiando na outra janela. Quando terminar, feche e abra a aba Mods.'
+    } catch { $m.Aviso.Text = 'Não deu para criar a cópia: ' + $_.Exception.Message }
 })
+$m.VmKerosene.Add_Click({
+    $tmp = Join-Path $env:TEMP ('dgta-kero-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+    try {
+        if (Test-JogoRodando) { $m.Aviso.Text = 'Feche o jogo antes de instalar o Kerosene.'; return }
+        $dlg = New-Object Microsoft.Win32.OpenFileDialog
+        $dlg.Title = 'Escolha o zip do Kerosene para larp (Kerosene-...-larp.zip)'; $dlg.Filter = 'Zip|*.zip'
+        if (-not $dlg.ShowDialog($janela)) { return }
+        Expand-Archive -LiteralPath $dlg.FileName -DestinationPath $tmp -Force
+        $dll = Get-ChildItem $tmp -Recurse -File -Filter 'xinput1_4.dll' | Where-Object { $_.Directory.Name -eq 'bin' } | Select-Object -First 1
+        if (-not $dll) { throw 'esse zip não parece ser o do Kerosene para larp (sem bin\xinput1_4.dll).' }
+        $origemMods = Join-Path $dll.Directory.Parent.FullName 'mods'
+        if (-not (Test-Path -LiteralPath (Join-Path $origemMods 'ViceHook.dll'))) { throw 'esse zip não tem mods\ViceHook.dll.' }
+        $bin = Join-Path $VodkaMods 'bin'
+        $atual = Join-Path $bin 'xinput1_4.dll'
+        if ((Test-Path -LiteralPath $atual) -and -not (Test-Path -LiteralPath "$atual.dgta")) { Copy-Item -LiteralPath $atual -Destination "$atual.dgta" }
+        New-Item -ItemType Directory -Force (Join-Path $bin 'mods') | Out-Null
+        Copy-Item (Join-Path $origemMods '*') (Join-Path $bin 'mods') -Recurse -Force
+        Copy-Item -LiteralPath $dll.FullName -Destination $atual -Force
+        Update-Mods
+        $m.Aviso.Text = 'Kerosene instalado só na cópia.'
+    } catch { $m.Aviso.Text = 'Não deu para instalar: ' + $_.Exception.Message }
+    finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+})
+$m.VmJogar.Add_Click({
+    try {
+        if (Test-JogoRodando) { $m.Aviso.Text = 'Já tem um jogo aberto.'; return }
+        if (-not (Test-VmPronta)) { $m.Aviso.Text = 'Crie a cópia primeiro.'; return }
+        $arg = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Minimized -File "{0}"' -f (Join-Path $VodkaMods 'bin\launch.ps1')
+        if ($cfg.perfil -ne 'series-x') { $arg += ' -SeriesS' }
+        $antes = $env:SHIM_MCCOMPAT
+        if ($cfg.perfil -eq 'series-s-nvidia') { $env:SHIM_MCCOMPAT = '0x800000001' }
+        try { Start-Process powershell.exe -ArgumentList $arg -WorkingDirectory $VodkaMods -WindowStyle Minimized }
+        finally { $env:SHIM_MCCOMPAT = $antes }
+        if ($script:mods.zrox_junto -and (Test-ZroxArq)) {
+            Start-Process powershell.exe -WindowStyle Hidden -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}" -Exe "{1}"' -f (Join-Path $Raiz 'zrox-abrir.ps1'), $script:mods.zrox)
+        }
+        $m.Aviso.Text = 'Abrindo o VODKA com mods. Se não abrir, veja ' + (Join-Path $VodkaMods 'logs\play.log')
+    } catch { $m.Aviso.Text = 'Não deu para abrir: ' + $_.Exception.Message }
+})
+$m.VmBaixar.Add_Click({ Start-Process 'https://github.com/ACDevkit/Kerosene/releases/latest' })
