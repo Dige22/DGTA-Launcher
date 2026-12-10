@@ -936,7 +936,7 @@ Set-Fundo
 $ui.Logo.ImageSource = Get-Imagem (Join-Path $GameDir 'xbs_logo_150.png') 150
 try {
     $ico = Join-Path $Raiz 'icone.ico'
-    if (Test-Path $ico) { $janela.Icon = [Windows.Media.Imaging.BitmapFrame]::Create((New-Object Uri $ico)) }
+    if (Test-Path $ico) { $janela.Icon = [Windows.Media.Imaging.BitmapFrame]::Create((New-Object Uri $ico), 'None', 'OnLoad') }
 } catch {}
 
 # ---------- Opcoes ----------
