@@ -16,6 +16,9 @@ param(
     [string]$Repo = 'Dige22/DGTA-Launcher'
 )
 $ErrorActionPreference = 'Stop'
+# PS 5.1 com -File: o $PSScriptRoot pode vir vazio no valor padrao do param; aqui no corpo ele ja existe.
+if (-not $Raiz) { $Raiz = $PSScriptRoot }
+if (-not $Raiz) { throw 'nao achei a pasta do launcher.' }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $Api = "https://api.github.com/repos/$Repo"
 $StatusFile = Join-Path $Dados 'launcher-upd-status.json'
