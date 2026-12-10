@@ -2430,6 +2430,9 @@ $ui.BtnGithub.Add_Click({ $e = Get-UpdEstado; $u = $(if ($e -and $e.info.pagina)
 $ui.ChkAutoBaixar.IsChecked = [bool]$cfg.auto_baixar
 $ui.ChkAutoBaixar.Add_Click({ $cfg.auto_baixar = [bool]$ui.ChkAutoBaixar.IsChecked; Save-Config })
 
+# ---------- Mods (Z-ROX e Coop; logica no mods.ps1). Se der erro, o launcher abre sem a aba. ----------
+try { . (Join-Path $Raiz 'mods.ps1') } catch {}
+
 # ---------- Inicio ----------
 $janela.Add_Loaded({
     # JoyXoff fechado para jogar: abre de novo (o jogo ja fechou)
