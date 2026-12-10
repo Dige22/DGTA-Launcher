@@ -438,6 +438,7 @@ function Format-Quando([datetime]$d) {
               </Button>
               <Button x:Name="BtnAvisoLog" DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Ver log" Visibility="Collapsed"/>
               <Button x:Name="BtnAvisoAtualizar" DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Ver atualização" Visibility="Collapsed"/>
+<Button x:Name="BtnAvisoShader" DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Corrigir agora" Visibility="Collapsed"/>
               <TextBlock x:Name="TxtAviso" TextWrapping="Wrap" FontSize="13" VerticalAlignment="Center"/>
             </DockPanel>
           </Border>
@@ -1281,9 +1282,15 @@ function Show-Diag($d, $sessao) {
     Add-DiagCard 'TEMPO COM 20+ FPS' ("$($d.pct_20_mais)%") ("abaixo de 15: $($d.pct_abaixo_15)% · de 10: $($d.pct_abaixo_10)%") ''
     $corT = if ([int]$d.travadas_1s -ge 5) { '#FF6B81' } elseif ([int]$d.travadas_1s -ge 1) { '#FFB86B' } else { '#3DDC84' }
     Add-DiagCard 'TRAVADAS +1 SEGUNDO' ([string]$d.travadas_1s) ("+0,5 s: $($d.travadas_05s) · pior: {0:N1} s" -f ([double]$d.pior_travada_ms / 1000)) $corT
-    $corV = if ([int]$d.pct_vram_acima -ge 30) { '#FF6B81' } elseif ([int]$d.pct_vram_acima -ge 10) { '#FFB86B' } else { '#3DDC84' }
-    Add-DiagCard 'MEMÓRIA DA PLACA' ("{0:N1} GB" -f ([double]$d.vram_max / 1024)) ("pico · limite {0:N1} GB · acima {1}% do tempo" -f ([double]$d.vram_limite / 1024), $d.pct_vram_acima) $corV
-    Add-DiagCard 'PLACA OCUPADA' ("$($d.gpu_ocupada)%") ("shaders criados em jogo: $($d.esperas_shader)") ''
+    # Partidas sem esse dado no log (VODKA antes do LARP_MEM_LOG): "sem dado" em vez de um 0 falso
+    $temVram = $(if ($null -ne $d.tem_vram) { [bool]$d.tem_vram } else { [int]$d.vram_max -gt 0 })
+    $temBusy = $(if ($null -ne $d.tem_busy) { [bool]$d.tem_busy } else { [int]$d.gpu_ocupada -gt 0 })
+    if ($temVram) {
+        $corV = if ([int]$d.pct_vram_acima -ge 30) { '#FF6B81' } elseif ([int]$d.pct_vram_acima -ge 10) { '#FFB86B' } else { '#3DDC84' }
+        Add-DiagCard 'MEMÓRIA DA PLACA' ("{0:N1} GB" -f ([double]$d.vram_max / 1024)) ("pico · limite {0:N1} GB · acima {1}% do tempo" -f ([double]$d.vram_limite / 1024), $d.pct_vram_acima) $corV
+    } else { Add-DiagCard 'MEMÓRIA DA PLACA' '—' 'sem dado: o log desta partida não registrou' '#8E7FA6' }
+    if ($temBusy) { Add-DiagCard 'PLACA OCUPADA' ("$($d.gpu_ocupada)%") ("shaders criados em jogo: $($d.esperas_shader)") '' }
+    else { Add-DiagCard 'PLACA OCUPADA' '—' ("sem dado · shaders criados em jogo: $($d.esperas_shader)") '#8E7FA6' }
     $ui.DiagDicas.Children.Clear()
     foreach ($t in @($d.dicas)) {
         $g = New-Object Windows.Controls.DockPanel; $g.Margin = '0,0,0,6'
@@ -1430,8 +1437,9 @@ function Update-Stats {
 }
 
 # ---------- Avisos ----------
-function Show-Aviso([string]$texto, [switch]$Log, [switch]$Atualizar) {
+function Show-Aviso([string]$texto, [switch]$Log, [switch]$Atualizar, [switch]$Shader) {
     $ui.TxtAviso.Text = $texto
+    $ui.BtnAvisoShader.Visibility = $(if ($Shader) { 'Visible' } else { 'Collapsed' })
     $ui.BtnAvisoLog.Visibility = $(if ($Log) { 'Visible' } else { 'Collapsed' })
     $ui.BtnAvisoAtualizar.Visibility = $(if ($Atualizar) { 'Visible' } else { 'Collapsed' })
     $ui.Aviso.Visibility = 'Visible'
@@ -1605,6 +1613,8 @@ $Graficos = @(
         op = [ordered]@{ 'full' = 'Máximo'; '1 level down' = '1 nível abaixo'; '2 levels down' = '2 níveis abaixo' } }
     @{ chave = 'reflex'; arq = 's'; nome = 'NVIDIA Reflex'; dica = 'Diminui o atraso entre o mouse/controle e a tela. Boost também segura a placa no clock máximo (esquenta mais).'
         op = [ordered]@{ 'off' = 'Desligado'; 'on' = 'Ligado'; 'boost' = 'Boost' } }
+    @{ chave = 'ray_tracing'; arq = 'rt'; nome = 'Ray tracing'; dica = 'O jogo sempre usa ray tracing na iluminação (desligar quebra a luz). Aqui muda as sombras com ray tracing: mais alto fica mais bonito, mas pesa bastante no FPS.'
+        op = [ordered]@{ 'baixo' = 'Baixo'; 'medio' = 'Médio'; 'alto' = 'Alto'; 'ultra' = 'Ultra'; 'default' = 'Do jogo (Xbox)' } }
     @{ chave = 'motion_blur'; arq = 's'; nome = 'Desfoque de movimento'; dica = 'Borrão ao mexer a câmera.'
         op = [ordered]@{ 'off' = 'Desligado'; 'on' = 'Ligado' } }
     @{ chave = 'frame_rate'; arq = 'o'; nome = 'Limite de FPS'; dica = 'O máximo que o jogo tenta alcançar (30 é o do próprio jogo).'
@@ -1617,14 +1627,29 @@ $vramAtual = $(try { foreach ($l in [IO.File]::ReadAllLines($OptionsIni)) { if (
 $gv = $Graficos | Where-Object { $_.chave -eq 'stream_budget' }
 if ($vramAtual -match '^\d+$' -and -not $gv.op.Contains($vramAtual)) { $gv.op.Insert(0, $vramAtual, ('{0:0.0} GB' -f ([double]$vramAtual / 1000)).Replace('.', ',')) }
 # Padrao (botao "Voltar ao padrao"): o que ficou melhor nos testes, sem frame gen
-$GrafPadrao = [ordered]@{ frame_generation = 'off'; upscaler = 'dlss'; upscaler_mode = 'performance'; texture_detail = '1 level down'; reflex = 'on'; motion_blur = 'off'; frame_rate = '30'; stream_budget = '3300' }
+$GrafPadrao = [ordered]@{ ray_tracing = 'baixo'; frame_generation = 'off'; upscaler = 'dlss'; upscaler_mode = 'performance'; texture_detail = '1 level down'; reflex = 'on'; motion_blur = 'off'; frame_rate = '30'; stream_budget = '3300' }
 $GrafProntos = @{
     fps    = @{ frame_generation = 'off'; upscaler = 'dlss'; upscaler_mode = 'performance'; texture_detail = '1 level down'; reflex = 'on'; motion_blur = 'off' }
     equil  = @{ frame_generation = 'off'; upscaler = 'dlss'; upscaler_mode = 'balanced'; texture_detail = '1 level down'; reflex = 'on'; motion_blur = 'off' }
     bonito = @{ upscaler = 'dlss'; upscaler_mode = 'quality'; texture_detail = 'full'; reflex = 'on'; motion_blur = 'off' }
 }
+# Ray tracing: um nivel do launcher = as 4 opcoes de sombra com ray tracing do settings.ini juntas
+$RtNiveis = [ordered]@{
+    baixo   = [ordered]@{ rt_directional_shadows = 'low'; rt_local_shadows = 'low'; rt_lod_light_shadows = 'off'; rt_dynamic_shadows = 'off' }
+    medio   = [ordered]@{ rt_directional_shadows = 'medium'; rt_local_shadows = 'medium'; rt_lod_light_shadows = 'off'; rt_dynamic_shadows = 'on' }
+    alto    = [ordered]@{ rt_directional_shadows = 'high'; rt_local_shadows = 'high'; rt_lod_light_shadows = 'on'; rt_dynamic_shadows = 'on' }
+    ultra   = [ordered]@{ rt_directional_shadows = 'ultra'; rt_local_shadows = 'ultra'; rt_lod_light_shadows = 'on'; rt_dynamic_shadows = 'on' }
+    default = [ordered]@{ rt_directional_shadows = 'default'; rt_local_shadows = 'default'; rt_lod_light_shadows = 'default'; rt_dynamic_shadows = 'default' }
+}
 function Get-ArqGrafico([string]$arq) { if ($arq -eq 'o') { $OptionsIni } else { $GraficosIni } }
 function Get-Grafico([string]$chave, [string]$arq) {
+    if ($arq -eq 'rt') {
+        $atual = @{}; foreach ($k in $RtNiveis.baixo.Keys) { $v = (Get-Grafico $k 's').ToLower(); $atual[$k] = $(if ($v) { $v } else { 'default' }) }
+        foreach ($n in $RtNiveis.Keys) { $igual = $true; foreach ($k in $RtNiveis[$n].Keys) { if ($atual[$k] -ne $RtNiveis[$n][$k]) { $igual = $false } }; if ($igual) { return $n } }
+        # mexido a mao (F10): vale o nivel das sombras do sol
+        $porSol = @{ low = 'baixo'; medium = 'medio'; high = 'alto'; ultra = 'ultra'; default = 'default' }
+        return [string]$porSol[$atual['rt_directional_shadows']]
+    }
     $p = Get-ArqGrafico $arq
     if (Test-Path $p) {
         foreach ($l in [IO.File]::ReadAllLines($p)) { if ($l -match ('^\s*' + [regex]::Escape($chave) + '\s*=\s*(.*?)\s*$')) { return $matches[1] } }
@@ -1632,6 +1657,7 @@ function Get-Grafico([string]$chave, [string]$arq) {
     return ''
 }
 function Set-Grafico([string]$chave, [string]$valor, [string]$arq) {
+    if ($arq -eq 'rt') { if ($RtNiveis.Contains($valor)) { foreach ($k in $RtNiveis[$valor].Keys) { Set-Grafico $k $RtNiveis[$valor][$k] 's' } }; return }
     $p = Get-ArqGrafico $arq
     if (-not (Test-Path $p)) { return }
     $t = [IO.File]::ReadAllText($p)
@@ -1712,6 +1738,91 @@ $ui.BtnPfAjustar.Add_Click({
         $ui.BtnPfAjustar.IsEnabled = $false; $ui.TxtPfEstado.Text = 'Ajustando...'; $script:pfTimer.Start()
     } catch { $ui.TxtPfEstado.Text = 'Cancelado (sem permissão de administrador).'; $ui.TxtPfEstado.Foreground = New-Brush '#FFB86B' }
 })
+# Shader heap da NVIDIA: no padrao do driver (512 MB) a placa "some" no meio do jogo (erro 0x887A0005, o jogo fecha sozinho).
+# O CNF tem o comando que cria o perfil "Larp (shader heap)" no driver; vale para todo larp.exe (CNF e VODKA).
+$linhaSh = New-Object Windows.Controls.DockPanel; $linhaSh.Margin = '0,0,0,14'
+$esqSh = New-Object Windows.Controls.StackPanel; $esqSh.Width = 290; $esqSh.Margin = '0,0,16,0'
+$tSh1 = New-Object Windows.Controls.TextBlock; $tSh1.Text = 'Memória de shaders da NVIDIA'; $tSh1.FontSize = 14; $tSh1.FontWeight = 'SemiBold'
+$tSh2 = New-Object Windows.Controls.TextBlock; $tSh2.FontSize = 11.5; $tSh2.Foreground = New-Brush '#A99BBE'; $tSh2.TextWrapping = 'Wrap'; $tSh2.Margin = '0,2,0,0'
+$tSh2.Text = 'No padrão do driver (512 MB) o jogo pode fechar sozinho no meio da partida. Subir para 2048 MB resolve. Vale para o CNF e o VODKA e não precisa clicar em Salvar.'
+[void]$esqSh.Children.Add($tSh1); [void]$esqSh.Children.Add($tSh2)
+[Windows.Controls.DockPanel]::SetDock($esqSh, 'Left')
+$dirSh = New-Object Windows.Controls.StackPanel; $dirSh.VerticalAlignment = 'Center'
+$ui.TxtShEstado = New-Object Windows.Controls.TextBlock; $ui.TxtShEstado.FontSize = 13; $ui.TxtShEstado.TextWrapping = 'Wrap'; $ui.TxtShEstado.Margin = '0,0,0,6'
+$ui.BtnShAjustar = New-Object Windows.Controls.Button; $ui.BtnShAjustar.Style = $janela.FindResource('Seletor'); $ui.BtnShAjustar.HorizontalAlignment = 'Left'
+$ui.BtnShAjustar.Content = 'Corrigir (pede administrador)'
+[void]$dirSh.Children.Add($ui.TxtShEstado); [void]$dirSh.Children.Add($ui.BtnShAjustar)
+[void]$linhaSh.Children.Add($esqSh); [void]$linhaSh.Children.Add($dirSh)
+[void]$ui.ListaGraficos.Children.Add($linhaSh)
+function Get-LarpComPerfil {
+    # o larp.exe do CNF tem o "nv-profile" (o do VODKA nao); procura o CNF instalado
+    $c = @(Join-Path $CnfDir 'bin\larp.exe') + @(Get-ChildItem 'C:\Jogos' -Directory -Filter 'CNF-Larp-v*' -ErrorAction SilentlyContinue | Sort-Object Name -Descending | ForEach-Object { Join-Path $_.FullName 'bin\larp.exe' })
+    foreach ($p in $c) { if (Test-Path $p) { return $p } }
+    return ''
+}
+function Get-ShaderHeap {
+    # @{ nvidia; mb (0 = padrao 512); erro }
+    $r = @{ nvidia = $false; mb = -1; erro = '' }
+    try { $r.nvidia = [bool](@(Get-CimInstance Win32_VideoController | Where-Object { $_.Name -match 'NVIDIA' }).Count) } catch {}
+    if (-not $r.nvidia) { return $r }
+    $exe = Get-LarpComPerfil
+    if ($exe) {
+        try {
+            $o = (& $exe nv-profile 2>&1 | ForEach-Object { "$_" }) -join ' '
+            if ($o -match 'shader heap (\d+) MiB') { $r.mb = [int]$matches[1]; return $r }
+            if ($o -match 'not set|512 MiB') { $r.mb = 0; return $r }
+        } catch {}
+    }
+    # sem o CNF: o que o ultimo log disser
+    foreach ($d in @($VodkaDir, $CnfDir)) {
+        $log = Join-Path $d 'logs\play.log'
+        if (-not (Test-Path $log)) { continue }
+        try {
+            $fs = [IO.File]::Open($log, 'Open', 'Read', 'ReadWrite'); $sr = New-Object IO.StreamReader($fs); $txt = $sr.ReadToEnd(); $sr.Close()
+            if ($txt -match 'shader heap: (\d+) MiB, from the driver profile') { $r.mb = [int]$matches[1]; return $r }
+            if ($txt -match 'shader heap setting is set') { $r.mb = 1024; return $r }
+            if ($txt -match "shader heap: 512 MiB, the driver's default|shader heap is at default 512|shader heap setting is not set") { $r.mb = 0; return $r }
+        } catch {}
+    }
+    $r.erro = 'sem dado'; return $r
+}
+function Update-ShaderHeap {
+    $h = Get-ShaderHeap
+    $script:shaderHeap = $h
+    $mostrar = $true
+    if (-not $h.nvidia) { $ui.TxtShEstado.Text = 'Não precisa: a placa não é NVIDIA.'; $ui.TxtShEstado.Foreground = New-Brush '#A99BBE'; $mostrar = $false }
+    elseif ($h.mb -ge 1024) { $ui.TxtShEstado.Text = "Ativo: $($h.mb) MB."; $ui.TxtShEstado.Foreground = New-Brush '#3DDC84'; $mostrar = ($h.mb -lt 2048) }
+    elseif ($h.mb -eq 0) { $ui.TxtShEstado.Text = 'Não ajustado: 512 MB, o padrão do driver (pode fazer o jogo fechar).'; $ui.TxtShEstado.Foreground = New-Brush '#FF6B6B' }
+    else { $ui.TxtShEstado.Text = 'Não deu para conferir (jogue uma vez e abra aqui de novo).'; $ui.TxtShEstado.Foreground = New-Brush '#FFB86B' }
+    if ($h.nvidia -and $h.mb -ge 1024 -and $h.mb -lt 2048) { $ui.BtnShAjustar.Content = 'Subir para 2048 MB (pede administrador)' } else { $ui.BtnShAjustar.Content = 'Corrigir (pede administrador)' }
+    $ui.BtnShAjustar.Visibility = $(if ($mostrar -and (Get-LarpComPerfil)) { 'Visible' } else { 'Collapsed' })
+    return $h
+}
+$script:shProc = $null
+$script:shTimer = New-Object Windows.Threading.DispatcherTimer; $script:shTimer.Interval = [TimeSpan]::FromSeconds(1)
+$script:shTimer.Add_Tick({
+    if (-not $script:shProc -or $script:shProc.HasExited) {
+        $this.Stop(); $script:shProc = $null; $ui.BtnShAjustar.IsEnabled = $true
+        $h = Update-ShaderHeap
+        if ($h.mb -ge 2048) {
+            $ui.Aviso.Visibility = 'Collapsed'
+            $msg = $(if (Get-Process larp -ErrorAction SilentlyContinue) { 'Corrigido: 2048 MB. O jogo está aberto: vale quando abrir de novo.' } else { 'Corrigido: 2048 MB. Vale na próxima vez que o jogo abrir.' })
+            Show-GrafSalvo $msg
+        }
+    }
+})
+function Start-CorrigirShaderHeap {
+    $exe = Get-LarpComPerfil
+    if (-not $exe) { [void][Windows.MessageBox]::Show($janela, 'Precisa do CNF instalado para corrigir isso.', 'Memória de shaders', 'OK', 'Warning'); return }
+    $txt = "Subir a memória de shaders da NVIDIA para 2048 MB?`n`nIsso evita o jogo fechar sozinho (erro de placa ""removida""). O Windows vai pedir permissão de administrador uma vez. Não mexe nos seus saves nem nas configurações do jogo e dá para desfazer."
+    if ([Windows.MessageBox]::Show($janela, $txt, 'Memória de shaders', 'YesNo', 'Question') -ne 'Yes') { return }
+    try {
+        $script:shProc = Start-Process $exe -Verb RunAs -PassThru -WindowStyle Hidden -ArgumentList 'nv-profile --mb 2048'
+        $ui.BtnShAjustar.IsEnabled = $false; $ui.TxtShEstado.Text = 'Ajustando...'; $script:shTimer.Start()
+    } catch { $ui.TxtShEstado.Text = 'Cancelado (sem permissão de administrador).'; $ui.TxtShEstado.Foreground = New-Brush '#FFB86B' }
+}
+$ui.BtnShAjustar.Add_Click({ Start-CorrigirShaderHeap })
+$ui.BtnAvisoShader.Add_Click({ Start-CorrigirShaderHeap })
 function Update-Graficos {
     $script:grafCarregando = $true
     try {
@@ -1740,7 +1851,7 @@ function Save-Graficos {
     if ($q) { Show-GrafSalvo 'Salvo!' } else { Show-GrafSalvo 'Nada mudou.' }
 }
 function Undo-Graficos { $script:grafPend = @{}; Update-Graficos; Update-GrafPendente }
-function Show-Graficos { $ui.TxtGrafAviso.Text = ''; Undo-Graficos; Update-MemoriaVirtual; $ui.PainelGraficos.Visibility = 'Visible' }
+function Show-Graficos { $ui.TxtGrafAviso.Text = ''; Undo-Graficos; Update-MemoriaVirtual; [void](Update-ShaderHeap); $ui.PainelGraficos.Visibility = 'Visible' }
 $ui.BtnGraficos.Add_Click({ Show-Graficos })
 $ui.BtnGraficosX.Add_Click({
     if ($script:grafPend.Count) {
@@ -2190,6 +2301,8 @@ function Backup-TodosSaves {
     }
 }
 if (-not $Captura) { $janela.Dispatcher.BeginInvoke([Action] { Backup-TodosSaves }, [Windows.Threading.DispatcherPriority]::ApplicationIdle) | Out-Null }
+# Ao abrir: se a memoria de shaders da NVIDIA estiver no padrao (512 MB), avisa com o botao Corrigir
+if (-not $Captura) { $janela.Dispatcher.BeginInvoke([Action] { try { $h = Update-ShaderHeap; if ($h.nvidia -and $h.mb -eq 0 -and $ui.Aviso.Visibility -ne 'Visible') { Show-Aviso 'A memória de shaders da NVIDIA está no padrão (512 MB): isso pode fazer o jogo fechar sozinho.' -Shader } } catch {} }, [Windows.Threading.DispatcherPriority]::ApplicationIdle) | Out-Null }
 $ui.BtnPastaBackup.Add_Click({ New-Item -ItemType Directory -Force $BackupRaiz | Out-Null; Start-Process explorer.exe $BackupRaiz })
 # ---------- Motor (CNF / VODKA) ----------
 $vodkaOk = Test-Path (Join-Path $VodkaDir 'bin\launch.ps1')
@@ -2364,6 +2477,7 @@ if ($Captura) {
         if ($CapturaPainel -eq 'controles') { Show-Controles }
         if ($CapturaPainel -eq 'atualizar') { Show-Atualizar }
         if ($CapturaPainel -eq 'graficos') { Show-Graficos }
+if ($CapturaPainel -eq 'graficosfim') { Show-Graficos; $sv = $ui.ListaGraficos; while ($sv -and -not ($sv -is [Windows.Controls.ScrollViewer])) { $sv = [Windows.Media.VisualTreeHelper]::GetParent($sv) }; if (-not $sv) { $sv = $ui.ListaGraficos.Parent }; if ($sv -is [Windows.Controls.ScrollViewer]) { $janela.UpdateLayout(); $sv.ScrollToEnd(); $janela.UpdateLayout() } }
         if ($CapturaPainel -eq 'graficos-fim') { Show-Graficos; $ui.ListaGraficos.Parent.ScrollToEnd() }
     if ($CapturaPainel -eq 'graficos-padrao') { Show-Graficos; $ui.BtnGrafPadrao.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
         if ($CapturaPainel -eq 'saves') { Show-Saves; if ($ui.ListaSaves.Items.Count) { $ui.ListaSaves.SelectedIndex = 0 } }

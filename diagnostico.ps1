@@ -11,13 +11,18 @@ $inv = [Globalization.CultureInfo]::InvariantCulture
 $cands = @('play.log', 'play.log.err') | ForEach-Object { Join-Path $Jogo "logs\$_" } | Where-Object { Test-Path $_ }
 if (-not $cands) { exit 0 }
 $log = $cands | Sort-Object { (Get-Item $_).Length } -Descending | Select-Object -First 1
-$linhas = [IO.File]::ReadAllLines($log)
+# le mesmo com o jogo ainda segurando o arquivo
+$fs = [IO.File]::Open($log, 'Open', 'Read', 'ReadWrite'); $sr = New-Object IO.StreamReader($fs, [Text.Encoding]::UTF8)
+$linhas = $sr.ReadToEnd() -split "`r?`n"; $sr.Close()
+function ConvertTo-MB([string]$n, [string]$u) { $v = [double]::Parse($n, [Globalization.CultureInfo]::InvariantCulture); if ($u -match '^G') { $v *= 1024 }; [int]$v }
 
 $ansi = [regex]'\x1b\[[0-9;]*m'
 $reTempo = [regex]'^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)'
 $reFps = [regex]'([\d.]+) fps, ([\d.]+) ms/frame \(([\d.]+) ms preparing.*?([\d.]+) ms on the GPU.*?(\d+) draws/frame(?:.*?card about (\d+)% busy)?'
 $reLongo = [regex]'times between presents.*?longest ([\d.]+)'
-$reVram = [regex]"card's own in use (\d+) MB of a budget of (\d+) MB"
+# CNF: "the card's own in use 5712 MB of a budget of 7123 MB"; VODKA (com LARP_MEM_LOG=1): "the card's own memory in use ..."
+$reVram = [regex]"card's own (?:memory )?in use ([\d.]+) ?(MB|MiB|GB|GiB) of a budget of ([\d.]+) ?(MB|MiB|GB|GiB)"
+$reBusy = [regex]'card about (\d+)% busy'
 $reEspera = [regex]'waited for its pipeline in play ms=(\d+)'
 $reBudget = [regex]'pool budget lowered from (\d+) MB to (\d+) MB'
 $rePlaca = [regex]'selected high-performance adapter adapter=(.+?) vendor'
@@ -29,6 +34,7 @@ $longos = New-Object System.Collections.Generic.List[double]
 $vram = New-Object System.Collections.Generic.List[int]
 $vramLimite = 0
 $esperas = New-Object System.Collections.Generic.List[int]
+$busySep = New-Object System.Collections.Generic.List[int]   # VODKA: % ocupada numa linha propria
 $budget = $null; $placa = ''; $fg = ''; $memPc = $false; $fimNormal = $false
 
 foreach ($bruta in $linhas) {
@@ -47,7 +53,8 @@ foreach ($bruta in $linhas) {
         continue
     }
     if ($l.Contains('times between presents')) { $m = $reLongo.Match($l); if ($m.Success) { $longos.Add([double]::Parse($m.Groups[1].Value, $inv)) }; continue }
-    if ($l.Contains("card's own in use")) { $m = $reVram.Match($l); if ($m.Success) { $vram.Add([int]$m.Groups[1].Value); $vramLimite = [int]$m.Groups[2].Value }; continue }
+    if ($l.Contains("card's own")) { $m = $reVram.Match($l); if ($m.Success) { $vram.Add((ConvertTo-MB $m.Groups[1].Value $m.Groups[2].Value)); $vramLimite = ConvertTo-MB $m.Groups[3].Value $m.Groups[4].Value }; continue }
+    if ($l.Contains('% busy')) { $m = $reBusy.Match($l); if ($m.Success) { $busySep.Add([int]$m.Groups[1].Value) } }
     if ($l.Contains('waited for its pipeline in play')) { $m = $reEspera.Match($l); if ($m.Success) { $esperas.Add([int]$m.Groups[1].Value) }; continue }
     if (-not $budget -and $l.Contains('pool budget lowered')) { $m = $reBudget.Match($l); if ($m.Success) { $budget = [int]$m.Groups[2].Value } }
     if (-not $placa -and $l.Contains('high-performance adapter')) { $m = $rePlaca.Match($l); if ($m.Success) { $placa = $m.Groups[1].Value.Trim() } }
@@ -73,10 +80,11 @@ function Pct($parte, $todo) { if (-not $todo) { return 0 }; return [math]::Round
 
 # "Em jogo" = quadros com cena (no menu e nas telas de carregamento quase nao ha desenho).
 $cena = @($fps | Where-Object { $_.draws -gt 1000 })
-if ($cena.Count -lt 3) { $cena = @($fps) }
+if ($cena.Count -lt 3) { $cena = $fps.ToArray() }
 $valores = @($cena | ForEach-Object { $_.fps } | Sort-Object)
 $baixo1 = $valores[[math]::Max(0, [math]::Floor($valores.Count * 0.01))]
 $busy = @($cena | Where-Object { $_.busy -ge 0 } | ForEach-Object { $_.busy })
+if (-not $busy.Count -and $busySep.Count) { $busy = $busySep.ToArray() }
 $acimaVram = @($vram | Where-Object { $vramLimite -gt 0 -and $_ -gt $vramLimite }).Count
 
 # Fechou com erro? (Windows registra o larp.exe no log de Aplicativos)
@@ -103,6 +111,8 @@ $d = [ordered]@{
     travadas_1s     = @($longos | Where-Object { $_ -gt 1000 }).Count
     pior_travada_ms = [int](($longos | Measure-Object -Maximum).Maximum)
     esperas_shader  = $esperas.Count
+    tem_vram        = [bool]$vram.Count     # o VODKA so escreve a memoria com LARP_MEM_LOG=1
+    tem_busy        = [bool]$busy.Count
     vram_media      = [int](Media $vram)
     vram_max        = [int](($vram | Measure-Object -Maximum).Maximum)
     vram_limite     = $vramLimite

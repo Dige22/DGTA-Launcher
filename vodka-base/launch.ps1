@@ -35,6 +35,7 @@ $env:LARP_FSR_PATH = Join-Path $bin 'fsr'
 $env:LARP_STREAMLINE_DIR = Join-Path $bin 'streamline'
 $env:LARP_MFG_UNLOCKER = Join-Path $bin 'mfg\MFGUnlocker.dll'
 $env:LARP_PROMPTS = 'auto'
+$env:LARP_MEM_LOG = '1'   # escreve no log a memoria da placa (o diagnostico do launcher usa)
 # Controles escolhidos no DGTA Launcher: modo de entrada (so controle -> sem teclado e mouse) e mapa do teclado.
 # Se der qualquer erro aqui, o jogo abre mesmo assim com o que o VODKA ja tinha.
 $modoEntrada = 'auto'
