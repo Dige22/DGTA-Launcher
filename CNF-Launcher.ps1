@@ -696,12 +696,20 @@ function Format-Quando([datetime]$d) {
             <TextBlock Text="Gráficos" FontSize="22" FontWeight="Bold" VerticalAlignment="Center"/>
           </DockPanel>
           <TextBlock DockPanel.Dock="Top" Style="{StaticResource Sub}" TextWrapping="Wrap" Margin="0,0,0,12"
-                     Text="As principais opções de imagem e desempenho do CNF. Escolha e clique em Salvar: vale na próxima vez que o jogo abrir (com o jogo aberto, use o menu F10)."/>
+                     Text="Escolha e clique em Salvar: vale na próxima vez que o jogo abrir (com o jogo aberto, use o menu F10)."/>
+          <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <RadioButton x:Name="AbaGrafPrinc" Style="{StaticResource Pilula}" GroupName="grafaba" Content="Principais" Margin="0,0,6,0" VerticalAlignment="Center" IsChecked="True"/>
+            <RadioButton x:Name="AbaGrafExtras" Style="{StaticResource Pilula}" GroupName="grafaba" Content="Extras" Margin="0" VerticalAlignment="Center"/>
+          </WrapPanel>
           <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
             <TextBlock Text="PRONTOS:" Style="{StaticResource Label}" VerticalAlignment="Center" Margin="0,0,10,0"/>
             <Button x:Name="BtnGrafFps" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Mais FPS"/>
             <Button x:Name="BtnGrafEquil" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Equilibrado"/>
             <Button x:Name="BtnGrafBonito" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Mais bonito"/>
+            <Button x:Name="BtnGrafPadrao" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Padrão" ToolTip="Frame gen 4x, DLSS Desempenho, texturas no máximo, Reflex ligado, ray tracing baixo, sem desfoque, 60 FPS, VRAM 3,3 GB"/>
+            <Button x:Name="BtnExtraLeve" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Leve" Visibility="Collapsed" ToolTip="Sombras, reflexos, água e o resto no mais leve"/>
+            <Button x:Name="BtnExtraJogo" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Do jogo" Visibility="Collapsed" ToolTip="Tudo como o próprio jogo escolhe (mais pesado)"/>
+            <Button x:Name="BtnExtraPadrao" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Padrão" Visibility="Collapsed" ToolTip="A configuração recomendada: sombras e reflexos leves, água do jogo"/>
             <TextBlock x:Name="TxtGrafAviso" Foreground="#3DDC84" FontSize="12.5" VerticalAlignment="Center" TextWrapping="Wrap"/>
           </DockPanel>
           <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
@@ -711,13 +719,16 @@ function Format-Quando([datetime]$d) {
             <Button x:Name="BtnGrafDescartar" DockPanel.Dock="Right" Style="{StaticResource Seletor}" Height="34" Margin="8,0,0,0">
               <TextBlock Text="Descartar" Margin="4,3,4,0"/>
             </Button>
-            <Button x:Name="BtnGrafPadrao" DockPanel.Dock="Right" Style="{StaticResource Link}" VerticalAlignment="Center" Content="Voltar ao padrão"
-                    ToolTip="Frame gen desligado, DLSS, Desempenho, texturas 1 nível abaixo, Reflex ligado, sem desfoque, 30 FPS, VRAM 3,3 GB"/>
             <TextBlock x:Name="TxtGrafPendente" DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="12.5" Foreground="#FFB86B"/>
           </DockPanel>
-          <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <StackPanel x:Name="ListaGraficos"/>
-          </ScrollViewer>
+          <Grid>
+            <ScrollViewer x:Name="RolaGraficos" VerticalScrollBarVisibility="Auto">
+              <StackPanel x:Name="ListaGraficos"/>
+            </ScrollViewer>
+            <ScrollViewer x:Name="RolaExtras" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+              <StackPanel x:Name="ListaExtras"/>
+            </ScrollViewer>
+          </Grid>
         </DockPanel>
       </Border>
     </Grid>
@@ -1627,12 +1638,47 @@ $Graficos = @(
     @{ chave = 'stream_budget'; arq = 'o'; nome = 'Memória da placa (VRAM)'; dica = 'Quanto dos 6 GB da placa o jogo usa para texturas e cenário. Menos = menos travadas longas e crash; baixo demais, as texturas demoram a carregar ou piscam. 3,3 GB foi o que ficou melhor.'
         op = [ordered]@{ '2500' = '2,5 GB'; '3000' = '3 GB'; '3300' = '3,3 GB'; '3600' = '3,6 GB'; 'default' = 'Do jogo (~4 GB)' } }
 )
+# Aba Extras: opcoes finas do settings.ini (as do F10). leve = valor do botao "Leve"
+$opNivel = { [ordered]@{ 'low' = 'Baixo'; 'medium' = 'Médio'; 'high' = 'Alto'; 'ultra' = 'Ultra'; 'default' = 'Do jogo' } }
+$opLiga  = { [ordered]@{ 'off' = 'Desligado'; 'on' = 'Ligado'; 'default' = 'Do jogo' } }
+$opDist  = { [ordered]@{ '0.25' = 'Perto'; '0.5' = 'Médio'; '1' = 'Normal'; '2' = 'Longe'; 'default' = 'Do jogo' } }
+$GrafExtras = @(
+    @{ secao = 'SOMBRAS'; chave = 'directional_shadow_quality'; nome = 'Sombras do sol'; dica = 'Pesa bastante.'; op = (& $opNivel); leve = 'low' }
+    @{ chave = 'local_shadow_quality'; nome = 'Sombras das luzes'; dica = 'Postes, faróis e luzes de dentro. Pesa bastante.'; op = (& $opNivel); leve = 'low' }
+    @{ chave = 'shadow_soft_shadows'; nome = 'Sombras suaves'; dica = 'Borda das sombras mais macia.'; op = (& $opNivel); leve = 'low' }
+    @{ chave = 'shadow_grass_shadows'; nome = 'Sombras da grama'; dica = ''; op = (& $opNivel); leve = 'low' }
+    @{ chave = 'shadow_long_shadows'; nome = 'Sombras longas'; dica = 'Sombras compridas de manhã e no fim da tarde.'; op = (& $opLiga); leve = 'off' }
+    @{ chave = 'shadow_particle_shadows'; nome = 'Sombras de partículas'; dica = 'Sombra de fumaça e poeira.'; op = (& $opLiga); leve = 'off' }
+    @{ secao = 'ÁGUA'; chave = 'water_quality'; nome = 'Qualidade da água'; dica = ''; op = (& $opNivel); leve = 'low' }
+    @{ chave = 'water_simulation_quality'; nome = 'Movimento da água'; dica = 'Ondas e respingos.'; op = (& $opNivel); leve = 'low' }
+    @{ chave = 'water_lighting_quality'; nome = 'Luz na água'; dica = ''; op = (& $opNivel); leve = 'low' }
+    @{ chave = 'water_reflection_ssr'; nome = 'Reflexos na água'; dica = ''; op = (& $opLiga); leve = 'off' }
+    @{ secao = 'REFLEXOS E LUZ'; chave = 'reflection_quality'; nome = 'Reflexos'; dica = 'Carros, vidros e chão molhado. Pesa bastante.'; op = (& $opNivel); leve = 'low' }
+    @{ chave = 'mirror_quality'; nome = 'Espelhos'; dica = ''; op = (& $opNivel); leve = 'low' }
+    @{ chave = 'global_illumination_quality'; nome = 'Iluminação geral'; dica = 'Luz que rebate no cenário. Muito baixo pode deixar lugares fechados estranhos.'; op = (& $opNivel); leve = 'default' }
+    @{ chave = 'volumetrics_quality'; nome = 'Neblina e raios de luz'; dica = ''; op = (& $opNivel); leve = 'low' }
+    @{ chave = 'volumetrics_lighting_quality'; nome = 'Luz na neblina'; dica = ''; op = (& $opNivel); leve = 'low' }
+    @{ secao = 'PERSONAGENS E CENÁRIO'; chave = 'hair_simulation_quality'; nome = 'Cabelo (movimento)'; dica = ''; op = (& $opNivel); leve = 'default' }
+    @{ chave = 'hair_gpu_memory_budget'; nome = 'Cabelo (memória da placa)'; dica = 'No alto gasta memória da placa.'; op = (& $opNivel); leve = 'default' }
+    @{ chave = 'tree_quality'; nome = 'Árvores'; dica = ''; op = (& $opNivel); leve = 'low' }
+    @{ chave = 'grass_lod'; nome = 'Distância da grama'; dica = 'Até onde a grama aparece com detalhe.'; op = (& $opDist); leve = '0.25' }
+    @{ chave = 'object_detail_distance'; nome = 'Distância dos objetos'; dica = 'Até onde os objetos aparecem com detalhe. Pesa bastante.'; op = (& $opDist); leve = '0.25' }
+    @{ chave = 'particle_quality'; nome = 'Partículas'; dica = 'Fumaça, fogo e explosões.'; op = (& $opNivel); leve = 'low' }
+)
+# botao "Padrão" da aba Extras: como estava configurado em 10/12/2026 (escolha do usuario)
+$ExtrasPadrao = @{
+    directional_shadow_quality = 'low'; local_shadow_quality = 'low'; shadow_soft_shadows = 'default'; shadow_grass_shadows = 'low'; shadow_long_shadows = 'off'; shadow_particle_shadows = 'off'
+    water_quality = 'default'; water_simulation_quality = 'default'; water_lighting_quality = 'default'; water_reflection_ssr = 'default'
+    reflection_quality = 'low'; mirror_quality = 'low'; global_illumination_quality = 'default'; volumetrics_quality = 'low'; volumetrics_lighting_quality = 'low'
+    hair_simulation_quality = 'default'; hair_gpu_memory_budget = 'default'; tree_quality = 'low'; grass_lod = '0.25'; object_detail_distance = '0.25'; particle_quality = 'default'
+}
+foreach ($g in $GrafExtras) { $g.arq = 's'; $g.extra = $true }
 # valor de VRAM fora da lista (mudado a mao no options.ini): aparece como opcao tambem
 $vramAtual = $(try { foreach ($l in [IO.File]::ReadAllLines($OptionsIni)) { if ($l -match '^\s*stream_budget\s*=\s*(\S+)') { $matches[1].ToLower() } } } catch { '' })
 $gv = $Graficos | Where-Object { $_.chave -eq 'stream_budget' }
 if ($vramAtual -match '^\d+$' -and -not $gv.op.Contains($vramAtual)) { $gv.op.Insert(0, $vramAtual, ('{0:0.0} GB' -f ([double]$vramAtual / 1000)).Replace('.', ',')) }
-# Padrao (botao "Voltar ao padrao"): o que ficou melhor nos testes, sem frame gen
-$GrafPadrao = [ordered]@{ ray_tracing = 'baixo'; frame_generation = 'off'; upscaler = 'dlss'; upscaler_mode = 'performance'; texture_detail = '1 level down'; reflex = 'on'; motion_blur = 'off'; frame_rate = '30'; stream_budget = '3300' }
+# Botao "Padrão": como estava configurado em 10/12/2026 (escolha do usuario)
+$GrafPadrao = [ordered]@{ ray_tracing = 'baixo'; frame_generation = '4x'; upscaler = 'dlss'; upscaler_mode = 'performance'; texture_detail = 'full'; reflex = 'on'; motion_blur = 'off'; frame_rate = '60'; stream_budget = '3300' }
 $GrafProntos = @{
     fps    = @{ frame_generation = 'off'; upscaler = 'dlss'; upscaler_mode = 'performance'; texture_detail = '1 level down'; reflex = 'on'; motion_blur = 'off' }
     equil  = @{ frame_generation = 'off'; upscaler = 'dlss'; upscaler_mode = 'balanced'; texture_detail = '1 level down'; reflex = 'on'; motion_blur = 'off' }
@@ -1677,7 +1723,11 @@ function Show-GrafSalvo([string]$txt) {
     if (Get-Process larp -ErrorAction SilentlyContinue) { $ui.TxtGrafAviso.Foreground = New-Brush '#FFB86B'; $ui.TxtGrafAviso.Text = 'Salvo. O jogo está aberto: vale quando abrir de novo (ou mude pelo F10).' }
     else { $ui.TxtGrafAviso.Foreground = New-Brush '#3DDC84'; $ui.TxtGrafAviso.Text = $txt }
 }
-foreach ($g in $Graficos) {
+foreach ($g in @($Graficos) + @($GrafExtras)) {
+    if ($g.secao) {
+        $tsec = New-Object Windows.Controls.TextBlock; $tsec.Text = $g.secao; $tsec.Style = $janela.FindResource('Label'); $tsec.Margin = $(if ($ui.ListaExtras.Children.Count) { '0,8,0,10' } else { '0,0,0,10' })
+        [void]$ui.ListaExtras.Children.Add($tsec)
+    }
     $linha = New-Object Windows.Controls.DockPanel
     $linha.Margin = '0,0,0,14'
     $esq = New-Object Windows.Controls.StackPanel
@@ -1700,7 +1750,8 @@ foreach ($g in $Graficos) {
     }
     $script:grafPilulas[$g.chave] = $lista
     [void]$linha.Children.Add($esq); [void]$linha.Children.Add($wrap)
-    [void]$ui.ListaGraficos.Children.Add($linha)
+    if (-not $g.dica) { $t2.Visibility = 'Collapsed' }
+    [void]$(if ($g.extra) { $ui.ListaExtras } else { $ui.ListaGraficos }).Children.Add($linha)
 }
 # Memoria virtual do Windows (arquivo de paginacao fixo 16-20 GB: o Windows aumentar ele no meio do jogo derrubava o CNF)
 $PfScript = Join-Path $Raiz 'ajustar-memoria-virtual.ps1'
@@ -1831,8 +1882,9 @@ $ui.BtnAvisoShader.Add_Click({ Start-CorrigirShaderHeap })
 function Update-Graficos {
     $script:grafCarregando = $true
     try {
-        foreach ($g in $Graficos) {
+        foreach ($g in @($Graficos) + @($GrafExtras)) {
             $v = (Get-Grafico $g.chave $g.arq).ToLower()
+            if ($g.extra -and -not $v) { $v = 'default' }
             foreach ($r in $script:grafPilulas[$g.chave]) { $r.IsChecked = ($r.Tag.valor -eq $v) }
         }
     } finally { $script:grafCarregando = $false }
@@ -1868,6 +1920,18 @@ $ui.BtnGraficosX.Add_Click({
 })
 $ui.BtnGrafSalvar.Add_Click({ Save-Graficos })
 $ui.BtnGrafDescartar.Add_Click({ Undo-Graficos; $ui.TxtGrafAviso.Foreground = New-Brush '#E0D6EE'; $ui.TxtGrafAviso.Text = 'Voltou ao que estava salvo.' })
+function Show-AbaGraficos {
+    $ex = [bool]$ui.AbaGrafExtras.IsChecked
+    $ui.RolaExtras.Visibility = $(if ($ex) { 'Visible' } else { 'Collapsed' })
+    $ui.RolaGraficos.Visibility = $(if ($ex) { 'Collapsed' } else { 'Visible' })
+    foreach ($b in $ui.BtnExtraLeve, $ui.BtnExtraJogo, $ui.BtnExtraPadrao) { $b.Visibility = $(if ($ex) { 'Visible' } else { 'Collapsed' }) }
+    foreach ($b in $ui.BtnGrafFps, $ui.BtnGrafEquil, $ui.BtnGrafBonito, $ui.BtnGrafPadrao) { $b.Visibility = $(if ($ex) { 'Collapsed' } else { 'Visible' }) }
+}
+$ui.AbaGrafPrinc.Add_Checked({ Show-AbaGraficos })
+$ui.AbaGrafExtras.Add_Checked({ Show-AbaGraficos })
+$ui.BtnExtraLeve.Add_Click({ foreach ($g in $GrafExtras) { Select-GrafValor $g.chave $g.leve }; $ui.TxtGrafPendente.Text = 'Leve escolhido: clique em Salvar' })
+$ui.BtnExtraPadrao.Add_Click({ foreach ($g in $GrafExtras) { Select-GrafValor $g.chave $ExtrasPadrao[$g.chave] }; $ui.TxtGrafPendente.Text = 'Padrão escolhido: clique em Salvar' })
+$ui.BtnExtraJogo.Add_Click({ foreach ($g in $GrafExtras) { Select-GrafValor $g.chave 'default' }; $ui.TxtGrafPendente.Text = 'Do jogo escolhido: clique em Salvar' })
 $ui.BtnGrafPadrao.Add_Click({
     foreach ($k in $GrafPadrao.Keys) { Select-GrafValor $k $GrafPadrao[$k] }
     $ui.TxtGrafPendente.Text = 'Padrão escolhido: clique em Salvar'
@@ -2490,6 +2554,7 @@ if ($Captura) {
         if ($CapturaPainel -like 'tv*') { Set-ModoTv $true -SemSalvar; if ($CapturaPainel -eq 'tv-energia') { Show-Energia } }
         if ($CapturaPainel -eq 'atualizar') { Show-Atualizar }
         if ($CapturaPainel -eq 'graficos') { Show-Graficos }
+if ($CapturaPainel -eq 'extras') { Show-Graficos; $ui.AbaGrafExtras.IsChecked = $true }
 if ($CapturaPainel -eq 'graficosfim') { Show-Graficos; $sv = $ui.ListaGraficos; while ($sv -and -not ($sv -is [Windows.Controls.ScrollViewer])) { $sv = [Windows.Media.VisualTreeHelper]::GetParent($sv) }; if (-not $sv) { $sv = $ui.ListaGraficos.Parent }; if ($sv -is [Windows.Controls.ScrollViewer]) { $janela.UpdateLayout(); $sv.ScrollToEnd(); $janela.UpdateLayout() } }
         if ($CapturaPainel -eq 'graficos-fim') { Show-Graficos; $ui.ListaGraficos.Parent.ScrollToEnd() }
     if ($CapturaPainel -eq 'graficos-padrao') { Show-Graficos; $ui.BtnGrafPadrao.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
