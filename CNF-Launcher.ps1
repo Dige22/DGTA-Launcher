@@ -708,6 +708,7 @@ function Format-Quando([datetime]$d) {
             <Button x:Name="BtnGrafBonito" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Mais bonito"/>
             <Button x:Name="BtnGrafPadrao" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Padrão" ToolTip="Frame gen 4x, DLSS Desempenho, texturas no máximo, Reflex ligado, ray tracing baixo, sem desfoque, 60 FPS, VRAM 3,3 GB"/>
             <Button x:Name="BtnGrafRtx4050" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="RTX4050" ToolTip="Para placas de 6 GB como a RTX 4050: frame gen 4x, DLSS Desempenho, texturas 2 níveis abaixo, ray tracing baixo, 60 FPS, VRAM 3 GB, trânsito, pedestres e distância normais e as Extras leves"/>
+            <Button x:Name="BtnGrafRtx3050" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="RTX3050" ToolTip="Para PC de mesa com RTX 3050 de 8 GB e 16 GB de RAM: frame gen 2x, DLSS Desempenho, texturas 1 nível abaixo, ray tracing baixo, 60 FPS, VRAM 3 GB, trânsito, pedestres e distância normais e as Extras leves"/>
             <Button x:Name="BtnExtraLeve" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Leve" Visibility="Collapsed" ToolTip="Sombras, reflexos, água e o resto no mais leve"/>
             <Button x:Name="BtnExtraJogo" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Do jogo" Visibility="Collapsed" ToolTip="Tudo como o próprio jogo escolhe (mais pesado)"/>
             <Button x:Name="BtnExtraPadrao" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Padrão" Visibility="Collapsed" ToolTip="A configuração recomendada: sombras e reflexos leves, água do jogo"/>
@@ -1725,6 +1726,9 @@ $GrafRtx4050 = [ordered]@{
     hair_simulation_quality = 'default'; hair_gpu_memory_budget = 'default'; tree_quality = 'low'; grass_lod = '0.25'; particle_quality = 'low'
     upscaler_sharpening = '0.5'; directional_screen_space_shadow_quality = '0'; small_cull_threshold = '2'; imposter_quality = 'low'; vehicle_lod_bias = '1'; vehicle_hd_count = '2'; weapon_max_texture_quality = 'medium'
 }
+# Botao "RTX3050" (so no VODKA): PC de mesa com RTX 3050 de 8 GB. Igual ao RTX4050, menos: textura melhor (8 GB de memoria) e frame gen 2x (o 4x pesa mais nas RTX 30).
+$GrafRtx3050 = [ordered]@{}; foreach ($k in $GrafRtx4050.Keys) { $GrafRtx3050[$k] = $GrafRtx4050[$k] }
+$GrafRtx3050.texture_detail = '1 level down'; $GrafRtx3050.frame_generation = '2x'
 # Ray tracing: um nivel do launcher = as 4 opcoes de sombra com ray tracing do settings.ini juntas
 $RtNiveis = [ordered]@{
     baixo   = [ordered]@{ rt_directional_shadows = 'low'; rt_local_shadows = 'low'; rt_lod_light_shadows = 'off'; rt_dynamic_shadows = 'off' }
@@ -1966,7 +1970,7 @@ function Show-AbaGraficos {
     $ui.RolaExtras.Visibility = $(if ($ex) { 'Visible' } else { 'Collapsed' })
     $ui.RolaGraficos.Visibility = $(if ($ex) { 'Collapsed' } else { 'Visible' })
     foreach ($b in $ui.BtnExtraLeve, $ui.BtnExtraJogo, $ui.BtnExtraPadrao) { $b.Visibility = $(if ($ex) { 'Visible' } else { 'Collapsed' }) }
-    foreach ($b in $ui.BtnGrafFps, $ui.BtnGrafEquil, $ui.BtnGrafBonito, $ui.BtnGrafPadrao, $(if ($Motor -eq 'vodka') { $ui.BtnGrafRtx4050 })) { if ($b) { $b.Visibility = $(if ($ex) { 'Collapsed' } else { 'Visible' }) } }
+    foreach ($b in $ui.BtnGrafFps, $ui.BtnGrafEquil, $ui.BtnGrafBonito, $ui.BtnGrafPadrao, $(if ($Motor -eq 'vodka') { $ui.BtnGrafRtx4050; $ui.BtnGrafRtx3050 })) { if ($b) { $b.Visibility = $(if ($ex) { 'Collapsed' } else { 'Visible' }) } }
 }
 $ui.AbaGrafPrinc.Add_Checked({ Show-AbaGraficos })
 $ui.AbaGrafExtras.Add_Checked({ Show-AbaGraficos })
@@ -1977,14 +1981,17 @@ $ui.BtnGrafPadrao.Add_Click({
     foreach ($k in $GrafPadrao.Keys) { Select-GrafValor $k $GrafPadrao[$k] }
     $ui.TxtGrafPendente.Text = 'Padrão escolhido: clique em Salvar'
 })
-if ($Motor -ne 'vodka') { $ui.BtnGrafRtx4050.Visibility = 'Collapsed' }
-$ui.BtnGrafRtx4050.Add_Click({
-    foreach ($k in $GrafRtx4050.Keys) {
-        if ($script:grafPilulas.ContainsKey($k)) { Select-GrafValor $k $GrafRtx4050[$k] }
-        elseif ((Get-Grafico $k 's').ToLower() -ne $GrafRtx4050[$k]) { $script:grafPend[$k] = @{ chave = $k; valor = $GrafRtx4050[$k]; arq = 's' } }     # so existe no F10
+if ($Motor -ne 'vodka') { $ui.BtnGrafRtx4050.Visibility = 'Collapsed'; $ui.BtnGrafRtx3050.Visibility = 'Collapsed' }
+function Set-GrafPlaca($valores, [string]$nome) {
+    foreach ($k in $valores.Keys) {
+        if ($script:grafPilulas.ContainsKey($k)) { Select-GrafValor $k $valores[$k] }
+        elseif ((Get-Grafico $k 's').ToLower() -ne $valores[$k]) { $script:grafPend[$k] = @{ chave = $k; valor = $valores[$k]; arq = 's' } }     # so existe no F10
+        else { $script:grafPend.Remove($k) }
     }
-    $ui.TxtGrafPendente.Text = $(if ($script:grafPend.Count) { 'RTX4050 escolhido: clique em Salvar' } else { 'Já está na configuração RTX4050' })
-})
+    $ui.TxtGrafPendente.Text = $(if ($script:grafPend.Count) { "$nome escolhido: clique em Salvar" } else { "Já está na configuração $nome" })
+}
+$ui.BtnGrafRtx4050.Add_Click({ Set-GrafPlaca $GrafRtx4050 'RTX4050' })
+$ui.BtnGrafRtx3050.Add_Click({ Set-GrafPlaca $GrafRtx3050 'RTX3050' })
 $ui.BtnGrafFps.Add_Click({ Set-GrafPronto 'fps' 'Mais FPS' })
 $ui.BtnGrafEquil.Add_Click({ Set-GrafPronto 'equil' 'Equilibrado' })
 $ui.BtnGrafBonito.Add_Click({ Set-GrafPronto 'bonito' 'Mais bonito' })
