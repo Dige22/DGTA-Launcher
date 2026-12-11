@@ -714,6 +714,12 @@ function Format-Quando([datetime]$d) {
             <Button x:Name="BtnExtraPadrao" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Padrão" Visibility="Collapsed" ToolTip="A configuração recomendada: sombras e reflexos leves, água do jogo"/>
             <TextBlock x:Name="TxtGrafAviso" Foreground="#3DDC84" FontSize="12.5" VerticalAlignment="Center" TextWrapping="Wrap"/>
           </DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <TextBlock Text="CHECKPOINT:" Style="{StaticResource Label}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <Button x:Name="BtnCkVoltar" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Voltar ao checkpoint" ToolTip="Traz de volta todas as opções de gráficos que você guardou (as daqui e as do F10). Depois clique em Salvar."/>
+            <Button x:Name="BtnCkSalvar" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Guardar esta config" ToolTip="Achou uma configuração boa? Guarda ela aqui, para mexer em tudo à vontade e depois voltar."/>
+            <TextBlock x:Name="TxtCk" Style="{StaticResource Sub}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+          </DockPanel>
           <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
             <Button x:Name="BtnGrafSalvar" DockPanel.Dock="Right" Style="{StaticResource Jogar}" Width="130" Height="34" Margin="8,0,0,0">
               <TextBlock Text="Salvar" FontSize="14" FontWeight="Bold"/>
@@ -1739,6 +1745,7 @@ $RtNiveis = [ordered]@{
 }
 function Get-ArqGrafico([string]$arq) { if ($arq -eq 'o') { $OptionsIni } else { $GraficosIni } }
 function Get-Grafico([string]$chave, [string]$arq) {
+    if ($script:grafEspiar -and $script:grafEspiar.ContainsKey($chave)) { return [string]$script:grafEspiar[$chave] }
     if ($arq -eq 'rt') {
         $atual = @{}; foreach ($k in $RtNiveis.baixo.Keys) { $v = (Get-Grafico $k 's').ToLower(); $atual[$k] = $(if ($v) { $v } else { 'default' }) }
         foreach ($n in $RtNiveis.Keys) { $igual = $true; foreach ($k in $RtNiveis[$n].Keys) { if ($atual[$k] -ne $RtNiveis[$n][$k]) { $igual = $false } }; if ($igual) { return $n } }
@@ -1790,7 +1797,7 @@ foreach ($g in @($Graficos) + @($GrafExtras)) {
         $r = New-Object Windows.Controls.RadioButton
         $r.Style = $pilulaStyle; $r.GroupName = 'graf_' + $g.chave; $r.Content = $g.op[$k]; $r.Margin = '0,0,6,6'
         $r.Tag = @{ chave = $g.chave; valor = $k; arq = $g.arq }
-        $r.Add_Checked({ param($s) if ($script:grafCarregando) { return }; $script:grafPend[$s.Tag.chave] = $s.Tag; Update-GrafPendente })
+        $r.Add_Checked({ param($s) if ($script:grafCarregando) { return }; if ($s.Tag.arq -eq 'rt') { foreach ($k in $RtNiveis.baixo.Keys) { $script:grafPend.Remove($k) } }; $script:grafPend[$s.Tag.chave] = $s.Tag; Update-GrafPendente })
         [void]$wrap.Children.Add($r); $lista += $r
     }
     $script:grafPilulas[$g.chave] = $lista
@@ -1953,7 +1960,50 @@ function Save-Graficos {
     if ($q) { Show-GrafSalvo 'Salvo!' } else { Show-GrafSalvo 'Nada mudou.' }
 }
 function Undo-Graficos { $script:grafPend = @{}; Update-Graficos; Update-GrafPendente }
-function Show-Graficos { $ui.TxtGrafAviso.Text = ''; Undo-Graficos; Update-MemoriaVirtual; [void](Update-ShaderHeap); $ui.PainelGraficos.Visibility = 'Visible' }
+# Checkpoint: guarda todas as opcoes de graficos (as daqui e as do F10) em dados\checkpoint-graficos, um por motor, para voltar depois de mexer.
+$CkPasta = Join-Path $Dados 'checkpoint-graficos'
+$CkArq = @{ s = (Join-Path $CkPasta 'settings.ini'); o = (Join-Path $CkPasta 'options.ini') }
+function Read-GrafIni([string]$arquivo) {
+    $h = @{}
+    if (Test-Path $arquivo) { foreach ($l in [IO.File]::ReadAllLines($arquivo)) { if ($l -match '^\s*([A-Za-z_]\w*)\s*=\s*(.*?)\s*$') { $h[$matches[1]] = $matches[2] } } }
+    return $h
+}
+function Update-Checkpoint {
+    $tem = Test-Path $CkArq.s
+    $ui.BtnCkVoltar.IsEnabled = $tem
+    $ui.TxtCk.Text = $(if ($tem) { 'Guardado em {0:dd/MM} às {0:HH:mm}' -f [IO.File]::GetLastWriteTime($CkArq.s) } else { 'Nenhum guardado ainda' })
+}
+function Save-Checkpoint {
+    if (-not (Test-Path $GraficosIni)) { $ui.TxtGrafPendente.Text = 'Abra o jogo uma vez antes de guardar'; return }
+    if ($script:grafPend.Count) { Save-Graficos }     # o que esta na tela e o que fica guardado
+    try {
+        [void](New-Item -ItemType Directory -Force $CkPasta)
+        foreach ($a in 'o', 's') { $de = Get-ArqGrafico $a; if (Test-Path $de) { [IO.File]::WriteAllBytes($CkArq[$a], [IO.File]::ReadAllBytes($de)) } }
+        $ui.TxtGrafAviso.Text = ''; $ui.TxtGrafPendente.Text = 'Config guardada no checkpoint!'
+    } catch { $ui.TxtGrafPendente.Text = "Não consegui guardar: $($_.Exception.Message)" }
+    Update-Checkpoint
+}
+function Use-Checkpoint {
+    if (-not (Test-Path $CkArq.s)) { return }
+    Undo-Graficos; $ui.TxtGrafAviso.Text = ''
+    foreach ($a in 's', 'o') {
+        $ck = Read-GrafIni $CkArq[$a]; $atual = Read-GrafIni (Get-ArqGrafico $a)
+        $chaves = @($ck.Keys); if ($a -eq 's') { $chaves += @($atual.Keys) }     # opcao que nao existia no checkpoint volta ao normal do jogo
+        foreach ($k in $chaves | Select-Object -Unique) {
+            $quer = $(if ($ck.ContainsKey($k)) { $ck[$k] } else { 'default' }); $tem = $(if ($atual.ContainsKey($k)) { $atual[$k] } else { 'default' })
+            if ($quer -ne $tem) { $script:grafPend[$k] = @{ chave = $k; valor = $quer; arq = $a } }
+        }
+    }
+    $script:grafEspiar = @{}; foreach ($k in $script:grafPend.Keys) { $script:grafEspiar[$k] = $script:grafPend[$k].valor }
+    try { Update-Graficos } finally { $script:grafEspiar = $null }
+    $ui.TxtGrafPendente.Text = $(if ($script:grafPend.Count) { 'Checkpoint escolhido: clique em Salvar' } else { 'Já está igual ao checkpoint' })
+}
+$ui.BtnCkVoltar.Add_Click({ Use-Checkpoint })
+$ui.BtnCkSalvar.Add_Click({
+    if ((Test-Path $CkArq.s) -and [Windows.MessageBox]::Show($janela, ('Já tem uma config guardada ({0:dd/MM} às {0:HH:mm}). Trocar por esta?' -f [IO.File]::GetLastWriteTime($CkArq.s)), 'Checkpoint', 'YesNo', 'Question') -ne 'Yes') { return }
+    Save-Checkpoint
+})
+function Show-Graficos { $ui.TxtGrafAviso.Text = ''; Update-Checkpoint; Undo-Graficos; Update-MemoriaVirtual; [void](Update-ShaderHeap); $ui.PainelGraficos.Visibility = 'Visible' }
 $ui.BtnGraficos.Add_Click({ Show-Graficos })
 $ui.BtnGraficosX.Add_Click({
     if ($script:grafPend.Count) {
