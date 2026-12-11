@@ -707,6 +707,7 @@ function Format-Quando([datetime]$d) {
             <Button x:Name="BtnGrafEquil" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Equilibrado"/>
             <Button x:Name="BtnGrafBonito" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Mais bonito"/>
             <Button x:Name="BtnGrafPadrao" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Padrão" ToolTip="Frame gen 4x, DLSS Desempenho, texturas no máximo, Reflex ligado, ray tracing baixo, sem desfoque, 60 FPS, VRAM 3,3 GB"/>
+            <Button x:Name="BtnGrafRtx4050" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="RTX4050" ToolTip="Para placas de 6 GB como a RTX 4050: frame gen 4x, DLSS Desempenho, texturas 2 níveis abaixo, ray tracing baixo, 60 FPS, VRAM 3 GB, trânsito, pedestres e distância pela metade e as Extras leves"/>
             <Button x:Name="BtnExtraLeve" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Leve" Visibility="Collapsed" ToolTip="Sombras, reflexos, água e o resto no mais leve"/>
             <Button x:Name="BtnExtraJogo" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Do jogo" Visibility="Collapsed" ToolTip="Tudo como o próprio jogo escolhe (mais pesado)"/>
             <Button x:Name="BtnExtraPadrao" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Padrão" Visibility="Collapsed" ToolTip="A configuração recomendada: sombras e reflexos leves, água do jogo"/>
@@ -1690,6 +1691,18 @@ $ExtrasPadrao = @{
     hair_simulation_quality = 'default'; hair_gpu_memory_budget = 'default'; tree_quality = 'low'; grass_lod = '0.25'; object_detail_distance = '0.25'; particle_quality = 'default'
 }
 foreach ($g in $GrafExtras) { $g.arq = 's'; $g.extra = $true }
+# So no VODKA: opcoes que aliviam o processador na cidade. A de distancia (draw_scale) fica no lugar da object_detail_distance, que ele nao conhece.
+if ($Motor -eq 'vodka') {
+    $GrafExtras = @($GrafExtras | Where-Object { $_.chave -ne 'object_detail_distance' })
+    $Graficos += @(
+        @{ chave = 'traffic_density'; arq = 's'; vazio = 'default'; nome = 'Trânsito'; dica = 'Quantos carros aparecem na rua. Menos carros aliviam o processador.'
+            op = [ordered]@{ '25%' = 'Bem pouco'; '50%' = 'Metade'; '75%' = 'Um pouco menos'; 'default' = 'Do jogo' } }
+        @{ chave = 'crowd_density'; arq = 's'; vazio = 'default'; nome = 'Pedestres'; dica = 'Quantas pessoas aparecem na rua. Menos gente alivia o processador.'
+            op = [ordered]@{ '25%' = 'Bem pouco'; '50%' = 'Metade'; '75%' = 'Um pouco menos'; 'default' = 'Do jogo' } }
+        @{ chave = 'draw_scale'; arq = 's'; vazio = 'default'; nome = 'Distância dos objetos'; dica = 'Até onde os objetos aparecem com detalhe. Mais perto alivia o processador, mas as coisas surgem mais de perto.'
+            op = [ordered]@{ '30%' = 'Bem perto'; '50%' = 'Perto'; '70%' = 'Médio'; 'default' = 'Do jogo' } }
+    )
+}
 # valor de VRAM fora da lista (mudado a mao no options.ini): aparece como opcao tambem
 $vramAtual = $(try { foreach ($l in [IO.File]::ReadAllLines($OptionsIni)) { if ($l -match '^\s*stream_budget\s*=\s*(\S+)') { $matches[1].ToLower() } } } catch { '' })
 $gv = $Graficos | Where-Object { $_.chave -eq 'stream_budget' }
@@ -1700,6 +1713,17 @@ $GrafProntos = @{
     fps    = @{ frame_generation = 'off'; upscaler = 'dlss'; upscaler_mode = 'performance'; texture_detail = '1 level down'; reflex = 'on'; motion_blur = 'off' }
     equil  = @{ frame_generation = 'off'; upscaler = 'dlss'; upscaler_mode = 'balanced'; texture_detail = '1 level down'; reflex = 'on'; motion_blur = 'off' }
     bonito = @{ upscaler = 'dlss'; upscaler_mode = 'quality'; texture_detail = 'full'; reflex = 'on'; motion_blur = 'off' }
+}
+if ($Motor -eq 'vodka') { foreach ($k in 'traffic_density', 'crowd_density', 'draw_scale') { $GrafProntos.fps[$k] = '50%' } }
+# Botao "RTX4050" (so no VODKA): configuracao completa testada numa RTX 4050 de 6 GB. Vale para as duas abas e para o que so existe no F10.
+$GrafRtx4050 = [ordered]@{
+    ray_tracing = 'baixo'; frame_generation = '4x'; upscaler = 'dlss'; upscaler_mode = 'performance'; texture_detail = '2 levels down'; reflex = 'on'; motion_blur = 'off'; frame_rate = '60'; stream_budget = '3000'
+    traffic_density = '50%'; crowd_density = '50%'; draw_scale = '50%'
+    directional_shadow_quality = 'low'; local_shadow_quality = 'low'; shadow_soft_shadows = 'low'; shadow_grass_shadows = 'low'; shadow_long_shadows = 'off'; shadow_particle_shadows = 'off'
+    water_quality = 'low'; water_simulation_quality = 'low'; water_lighting_quality = 'low'; water_reflection_ssr = 'off'
+    reflection_quality = 'low'; mirror_quality = 'low'; global_illumination_quality = 'default'; volumetrics_quality = 'low'; volumetrics_lighting_quality = 'low'
+    hair_simulation_quality = 'default'; hair_gpu_memory_budget = 'default'; tree_quality = 'low'; grass_lod = '0.25'; particle_quality = 'low'
+    upscaler_sharpening = '0.5'; directional_screen_space_shadow_quality = '0'; small_cull_threshold = '2'; imposter_quality = 'low'; vehicle_lod_bias = '1'; vehicle_hd_count = '2'; weapon_max_texture_quality = 'medium'
 }
 # Ray tracing: um nivel do launcher = as 4 opcoes de sombra com ray tracing do settings.ini juntas
 $RtNiveis = [ordered]@{
@@ -1901,7 +1925,7 @@ function Update-Graficos {
     try {
         foreach ($g in @($Graficos) + @($GrafExtras)) {
             $v = (Get-Grafico $g.chave $g.arq).ToLower()
-            if ($g.extra -and -not $v) { $v = 'default' }
+            if (($g.extra -or $g.vazio) -and -not $v) { $v = 'default' }
             foreach ($r in $script:grafPilulas[$g.chave]) { $r.IsChecked = ($r.Tag.valor -eq $v) }
         }
     } finally { $script:grafCarregando = $false }
@@ -1942,7 +1966,7 @@ function Show-AbaGraficos {
     $ui.RolaExtras.Visibility = $(if ($ex) { 'Visible' } else { 'Collapsed' })
     $ui.RolaGraficos.Visibility = $(if ($ex) { 'Collapsed' } else { 'Visible' })
     foreach ($b in $ui.BtnExtraLeve, $ui.BtnExtraJogo, $ui.BtnExtraPadrao) { $b.Visibility = $(if ($ex) { 'Visible' } else { 'Collapsed' }) }
-    foreach ($b in $ui.BtnGrafFps, $ui.BtnGrafEquil, $ui.BtnGrafBonito, $ui.BtnGrafPadrao) { $b.Visibility = $(if ($ex) { 'Collapsed' } else { 'Visible' }) }
+    foreach ($b in $ui.BtnGrafFps, $ui.BtnGrafEquil, $ui.BtnGrafBonito, $ui.BtnGrafPadrao, $(if ($Motor -eq 'vodka') { $ui.BtnGrafRtx4050 })) { if ($b) { $b.Visibility = $(if ($ex) { 'Collapsed' } else { 'Visible' }) } }
 }
 $ui.AbaGrafPrinc.Add_Checked({ Show-AbaGraficos })
 $ui.AbaGrafExtras.Add_Checked({ Show-AbaGraficos })
@@ -1953,10 +1977,19 @@ $ui.BtnGrafPadrao.Add_Click({
     foreach ($k in $GrafPadrao.Keys) { Select-GrafValor $k $GrafPadrao[$k] }
     $ui.TxtGrafPendente.Text = 'Padrão escolhido: clique em Salvar'
 })
+if ($Motor -ne 'vodka') { $ui.BtnGrafRtx4050.Visibility = 'Collapsed' }
+$ui.BtnGrafRtx4050.Add_Click({
+    foreach ($k in $GrafRtx4050.Keys) {
+        if ($script:grafPilulas.ContainsKey($k)) { Select-GrafValor $k $GrafRtx4050[$k] }
+        elseif ((Get-Grafico $k 's').ToLower() -ne $GrafRtx4050[$k]) { $script:grafPend[$k] = @{ chave = $k; valor = $GrafRtx4050[$k]; arq = 's' } }     # so existe no F10
+    }
+    $ui.TxtGrafPendente.Text = $(if ($script:grafPend.Count) { 'RTX4050 escolhido: clique em Salvar' } else { 'Já está na configuração RTX4050' })
+})
 $ui.BtnGrafFps.Add_Click({ Set-GrafPronto 'fps' 'Mais FPS' })
 $ui.BtnGrafEquil.Add_Click({ Set-GrafPronto 'equil' 'Equilibrado' })
 $ui.BtnGrafBonito.Add_Click({ Set-GrafPronto 'bonito' 'Mais bonito' })
 $ui.BtnGrafFps.ToolTip = 'Frame gen desligado, DLSS Desempenho, texturas 1 nível abaixo, Reflex ligado'
+if ($Motor -eq 'vodka') { $ui.BtnGrafFps.ToolTip += ', trânsito, pedestres e distância pela metade' }
 $ui.BtnGrafEquil.ToolTip = 'Frame gen desligado, DLSS Equilibrado, texturas 1 nível abaixo, Reflex ligado'
 $ui.BtnGrafBonito.ToolTip = 'DLSS Qualidade, texturas no máximo, Reflex ligado (o frame gen fica como está)'
 # ---------- Atualizar o CNF ----------
