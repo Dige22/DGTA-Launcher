@@ -1,7 +1,7 @@
 ﻿# DGTA Launcher: tempo de jogo, modos de inicio e limpeza de RAM antes de abrir o jogo.
 # Aberto pelo Abrir-Launcher.vbs (sem janela preta). Ao clicar em Jogar: limpa a RAM, fecha os
 # aplicativos do modo escolhido, abre o jogo pelo vigia.exe e fecha sozinho.
-param([switch]$PosSessao, [string]$Captura, [string]$PastaDados, [string]$CapturaPainel)
+param([switch]$PosSessao, [string]$Captura, [string]$PastaDados, [string]$CapturaPainel, [switch]$ModoTv, [switch]$SemIntro)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 
@@ -12,7 +12,10 @@ try {
 } catch {}
 
 $mutex = New-Object System.Threading.Mutex($false, 'CNFLauncherUI')
-if (-not $Captura -and -not $mutex.WaitOne(0)) { exit }
+# Pedido de modo TV (atalho): se o launcher ja esta aberto, avisa ele e sai; o tv.ps1 escuta este evento.
+$tvPedido = New-Object System.Threading.EventWaitHandle($false, 'AutoReset', 'CNFLauncherModoTv')
+if (-not $Captura -and -not $mutex.WaitOne(0)) { if ($ModoTv) { [void]$tvPedido.Set() }; exit }
+
 
 # ---------- Caminhos ----------
 $Raiz      = $PSScriptRoot
@@ -71,6 +74,8 @@ function Get-NomeMotor {
 }
 $GameDir = 'C:\Jogos\GTA6.Xbox.v1.0.2.1'
 try { $GameDir = (Get-Content (Join-Path $JogoDir 'game-dir.txt') -TotalCount 1).Trim() } catch {}
+# Abertura com som (intro.ps1): comeca ja, enquanto o resto carrega. Nao toca ao voltar do jogo nem ao trocar de motor.
+try { . (Join-Path $Raiz 'intro.ps1'); if (-not $Captura -and -not $PosSessao -and -not $SemIntro) { Start-Intro } } catch {}
 
 $Perfis = [ordered]@{ 'series-s-nvidia' = 'Series S • NVIDIA'; 'series-s' = 'Series S'; 'series-x' = 'Series X' }
 $Modos  = @{ 1 = 'Normal'; 2 = 'Fechar tudo'; 3 = 'Fechar tudo, menos RivaTuner e Afterburner' }
@@ -2120,7 +2125,7 @@ function Show-AvisoLauncher {
 function Restart-Launcher {
     $vbs = Join-Path $Raiz 'Abrir-Launcher.vbs'
     try { $mutex.ReleaseMutex() } catch {}
-    if (Test-Path $vbs) { Start-Process wscript.exe -ArgumentList ('"{0}"' -f $vbs) }
+    if (Test-Path $vbs) { Start-Process wscript.exe -ArgumentList ('"{0}" -SemIntro' -f $vbs) }
     $janela.Close()
 }
 # ---------- Saves (save atual e biblioteca de saves guardados; logica no saves-lib.ps1) ----------
@@ -2433,6 +2438,10 @@ $ui.ChkAutoBaixar.Add_Click({ $cfg.auto_baixar = [bool]$ui.ChkAutoBaixar.IsCheck
 # ---------- Mods (Z-ROX e Coop; logica no mods.ps1). Se der erro, o launcher abre sem a aba. ----------
 try { . (Join-Path $Raiz 'mods.ps1') } catch {}
 
+# ---------- Modo TV (tela cheia pelo controle; logica no tv.ps1). Se der erro, o launcher abre sem ele. ----------
+try { . (Join-Path $Raiz 'tv.ps1') } catch {}
+try { Add-IntroTela } catch {}
+
 # ---------- Inicio ----------
 $janela.Add_Loaded({
     # JoyXoff fechado para jogar: abre de novo (o jogo ja fechou)
@@ -2478,6 +2487,7 @@ if ($Captura) {
     $janela.ShowInTaskbar = $false; $janela.Left = -5000; $janela.WindowStartupLocation = 'Manual'
     $janela.Add_ContentRendered({
         if ($CapturaPainel -eq 'controles') { Show-Controles }
+        if ($CapturaPainel -like 'tv*') { Set-ModoTv $true -SemSalvar; if ($CapturaPainel -eq 'tv-energia') { Show-Energia } }
         if ($CapturaPainel -eq 'atualizar') { Show-Atualizar }
         if ($CapturaPainel -eq 'graficos') { Show-Graficos }
 if ($CapturaPainel -eq 'graficosfim') { Show-Graficos; $sv = $ui.ListaGraficos; while ($sv -and -not ($sv -is [Windows.Controls.ScrollViewer])) { $sv = [Windows.Media.VisualTreeHelper]::GetParent($sv) }; if (-not $sv) { $sv = $ui.ListaGraficos.Parent }; if ($sv -is [Windows.Controls.ScrollViewer]) { $janela.UpdateLayout(); $sv.ScrollToEnd(); $janela.UpdateLayout() } }
