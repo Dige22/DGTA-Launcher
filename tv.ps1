@@ -87,6 +87,34 @@ namespace DGTA {
         public static void Tecla(byte vk) { keybd_event(vk, 0, 0, UIntPtr.Zero); keybd_event(vk, 0, 2, UIntPtr.Zero); }
     }
 
+    // Volume do Windows (da saida de som que estiver em uso)
+    public static class Volume {
+        [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class Enumerador { }
+        [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IEnum { [PreserveSig] int Todos(); [PreserveSig] int Padrao(int fluxo, int papel, out IDisp d); }
+        [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IDisp { [PreserveSig] int Activate(ref Guid iid, int ctx, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o); }
+        [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IVol {
+            [PreserveSig] int A(); [PreserveSig] int B(); [PreserveSig] int C(); [PreserveSig] int D();
+            [PreserveSig] int SetNivel(float v, IntPtr ctx); [PreserveSig] int F(); [PreserveSig] int GetNivel(out float v);
+            [PreserveSig] int H(); [PreserveSig] int I(); [PreserveSig] int J(); [PreserveSig] int K();
+            [PreserveSig] int SetMudo(int m, IntPtr ctx); [PreserveSig] int GetMudo(out int m);
+        }
+        static IVol Pegar() {
+            IDisp d; object o; Guid g = typeof(IVol).GUID;
+            if (((IEnum)new Enumerador()).Padrao(0, 1, out d) != 0 || d.Activate(ref g, 23, IntPtr.Zero, out o) != 0) return null;
+            return (IVol)o;
+        }
+        public static int Nivel() { float f; IVol v = Pegar(); return v != null && v.GetNivel(out f) == 0 ? (int)Math.Round(f * 100) : -1; }   // -1 = sem saida de som
+        public static bool Mudo() { int m; IVol v = Pegar(); return v != null && v.GetMudo(out m) == 0 && m != 0; }
+        public static void Mudar(int n) {
+            IVol v = Pegar(); if (v == null) return;
+            v.SetNivel(Math.Max(0, Math.Min(100, n)) / 100f, IntPtr.Zero);
+        }
+        public static void Silenciar(bool sim) { IVol v = Pegar(); if (v != null) v.SetMudo(sim ? 1 : 0, IntPtr.Zero); }
+    }
+
     public static class Nav {
         // Tudo que da para escolher com o controle dentro de um painel.
         public static List<FrameworkElement> Alvos(DependencyObject raiz) {
@@ -172,7 +200,7 @@ function Save-Tv { try { @{ auto = $script:tvAuto; atalho = $script:tvAtalho } |
       <Setter Property="Margin" Value="8"/>
       <Setter Property="Template"><Setter.Value>
         <ControlTemplate TargetType="Button">
-          <Border x:Name="b" Background="#D8160C26" BorderBrush="#30FFFFFF" BorderThickness="1" CornerRadius="16" Padding="18,12">
+          <Border x:Name="b" Background="#D8160C26" BorderBrush="#30FFFFFF" BorderThickness="1" CornerRadius="16" Padding="15,12">
             <ContentPresenter VerticalAlignment="Center"/>
           </Border>
           <ControlTemplate.Triggers>
@@ -213,9 +241,26 @@ function Save-Tv { try { @{ auto = $script:tvAuto; atalho = $script:tvAtalho } |
         </Button>
         <TextBlock x:Name="TvAviso" FontSize="18" Foreground="#FFB86B" Margin="2,16,0,0" MaxWidth="1150" TextWrapping="Wrap" MaxHeight="76" HorizontalAlignment="Left"/>
       </StackPanel>
-      <UniformGrid x:Name="TvBlocos" Grid.Row="2" Columns="6" Margin="-8,0"/>
+      <UniformGrid x:Name="TvBlocos" Grid.Row="2" Columns="7" Margin="-8,0"/>
       <TextBlock x:Name="TvDicas" Grid.Row="3" FontSize="17" Foreground="#B9A8D0" Margin="2,16,0,0"/>
     </Grid>
+  </Grid>
+
+  <Grid x:Name="PainelVolume" Background="#DD000000" Visibility="Collapsed">
+    <Border Background="#F2160C26" BorderBrush="#30FFFFFF" BorderThickness="1" CornerRadius="18" Width="620" VerticalAlignment="Center" Padding="34,28">
+      <StackPanel>
+        <DockPanel>
+          <TextBlock x:Name="VoTxt" DockPanel.Dock="Right" FontSize="32" FontWeight="Bold" Foreground="#FF9F43"/>
+          <TextBlock Text="Volume" FontSize="32" FontWeight="Bold"/>
+        </DockPanel>
+        <TextBlock x:Name="VoAviso" FontSize="18" Foreground="#B9A8D0" Margin="0,4,0,18" Text="Esquerda e direita mudam o volume."/>
+        <Border x:Name="VoFundo" Height="26" CornerRadius="13" Background="#30FFFFFF" Margin="0,0,0,22">
+          <Border x:Name="VoBarra" HorizontalAlignment="Left" CornerRadius="13" Background="{StaticResource Destaque}"/>
+        </Border>
+        <Button x:Name="VoMudo" Style="{StaticResource Bloco}" Margin="0,5"><TextBlock x:Name="VoMudoTxt" FontSize="23" FontWeight="SemiBold"/></Button>
+        <Button x:Name="VoFechar" Style="{StaticResource Bloco}" Margin="0,5,0,0"><TextBlock Text="Fechar" FontSize="23" FontWeight="SemiBold"/></Button>
+      </StackPanel>
+    </Border>
   </Grid>
 
   <Grid x:Name="PainelEnergia" Background="#DD000000" Visibility="Collapsed">
@@ -234,13 +279,13 @@ function Save-Tv { try { @{ auto = $script:tvAuto; atalho = $script:tvAtalho } |
 '@
 $tvTudo = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xamlTv))
 $tv = @{}
-foreach ($n in 'TvInicio', 'TvHora', 'TvPad', 'TvSub', 'TvTempo', 'TvJogar', 'TvJogarTxt', 'TvJogarSub', 'TvAviso', 'TvBlocos', 'TvDicas', 'PainelEnergia', 'EnAviso', 'EnDesligar', 'EnReiniciar', 'EnSuspender', 'EnCancelar') { $tv[$n] = $tvTudo.FindName($n) }
+foreach ($n in 'TvInicio', 'TvHora', 'TvPad', 'TvSub', 'TvTempo', 'TvJogar', 'TvJogarTxt', 'TvJogarSub', 'TvAviso', 'TvBlocos', 'TvDicas', 'PainelVolume', 'VoTxt', 'VoAviso', 'VoFundo', 'VoBarra', 'VoMudo', 'VoMudoTxt', 'VoFechar', 'PainelEnergia', 'EnAviso', 'EnDesligar', 'EnReiniciar', 'EnSuspender', 'EnCancelar') { $tv[$n] = $tvTudo.FindName($n) }
 $tvEstilo = $tvTudo.FindResource('Bloco')
 # cada tela entra na camada certa: o inicio logo acima da tela normal (embaixo dos paineis), a energia por cima de tudo
-foreach ($n in 'TvInicio', 'PainelEnergia') { $tvTudo.Children.Remove($tv[$n]) }
+foreach ($n in 'TvInicio', 'PainelVolume', 'PainelEnergia') { $tvTudo.Children.Remove($tv[$n]) }
 $tvNormal = $ui.Cabecalho.Parent                       # a tela normal do launcher
 $ui.Raiz.Children.Insert($ui.Raiz.Children.IndexOf($tvNormal) + 1, $tv.TvInicio)
-[void]$ui.Raiz.Children.Add($tv.PainelEnergia)
+[void]$ui.Raiz.Children.Add($tv.PainelVolume); [void]$ui.Raiz.Children.Add($tv.PainelEnergia)
 $tvCamada = New-Object Windows.Controls.Canvas; $tvCamada.IsHitTestVisible = $false
 $tvFoco = New-Object Windows.Controls.Border
 $tvFoco.BorderBrush = New-Brush '#FFFFFF'; $tvFoco.BorderThickness = 3; $tvFoco.CornerRadius = 16; $tvFoco.Visibility = 'Collapsed'
@@ -282,7 +327,7 @@ function Add-Bloco([string]$id, [int]$icone, [string]$titulo, [scriptblock]$acao
     $b = New-Object Windows.Controls.Button; $b.Style = $tvEstilo; $b.Height = 118
     $p = New-Object Windows.Controls.StackPanel
     $i = New-Object Windows.Controls.TextBlock; $i.Text = [string][char]$icone; $i.FontFamily = 'Segoe MDL2 Assets'; $i.FontSize = 25; $i.Foreground = New-Brush '#FF9F43'
-    $t = New-Object Windows.Controls.TextBlock; $t.Text = $titulo; $t.FontSize = 20; $t.FontWeight = 'Bold'; $t.Margin = '0,8,0,0'; $t.TextTrimming = 'CharacterEllipsis'
+    $t = New-Object Windows.Controls.TextBlock; $t.Text = $titulo; $t.FontSize = 18; $t.FontWeight = 'Bold'; $t.Margin = '0,8,0,0'; $t.TextTrimming = 'CharacterEllipsis'
     $s = New-Object Windows.Controls.TextBlock; $s.FontSize = 15.5; $s.Foreground = New-Brush '#B9A8D0'; $s.TextTrimming = 'CharacterEllipsis'
     foreach ($x in $i, $t, $s) { [void]$p.Children.Add($x) }
     $b.Content = $p; $b.Add_Click($acao)
@@ -303,15 +348,18 @@ Add-Bloco 'saves' 0xE74E 'Saves' { Show-Saves }
 Add-Bloco 'mods' 0xEA86 'Mods' { if ($btnMods) { [DGTA.Nav]::Clicar($btnMods) } }
 Add-Bloco 'atualizar' 0xE895 'Atualizações' { Show-Atualizar }
 Add-Bloco 'joy' 0xE962 'JoyXoff' { Switch-Joy }
+Add-Bloco 'bluetooth' 0xE702 'Bluetooth' { Show-Bluetooth }
+Add-Bloco 'volume' 0xE767 'Volume' { Show-Volume }
 Add-Bloco 'janela' 0xE73F 'Sair do modo TV' { Set-ModoTv $false }
 Add-Bloco 'fechar' 0xE711 'Fechar launcher' { $janela.Close() }
 Add-Bloco 'energia' 0xE7E8 'Desligar o PC' { Show-Energia }
 $tvBl.graficos.sub.Text = 'Qualidade e FPS'; $tvBl.controles.sub.Text = 'Atalhos e teclas'; $tvBl.janela.sub.Text = 'Voltar para a janela'
-$tvBl.fechar.sub.Text = 'Ir para o Windows'; $tvBl.energia.sub.Text = 'Reiniciar, suspender'; $tvBl.mods.sub.Text = 'Cópia com mods'
+$tvBl.fechar.sub.Text = 'Ir para o Windows'; $tvBl.energia.sub.Text = 'Reiniciar, suspender'; $tvBl.mods.sub.Text = 'Cópia com mods'; $tvBl.bluetooth.sub.Text = 'Fones, controles'
 if (-not $btnMods) { $tvBl.mods.btn.IsEnabled = $false }
 if (-not $JoyExe) { $tvBl.joy.btn.IsEnabled = $false; $tvBl.joy.sub.Text = 'Não instalado' }
 $tv.TvJogar.Add_Click({ if ($ui.BtnJogar.IsEnabled) { [DGTA.Nav]::Clicar($ui.BtnJogar) } })
 
+try { . (Join-Path $Raiz 'bluetooth.ps1') } catch { $btPainel = $null; $btAcao = $null; $btUi = @{}; $tvBl.bluetooth.btn.IsEnabled = $false }
 function Set-TvTexto($el, [string]$t) { if ($el.Text -ne $t) { $el.Text = $t } }
 function Update-Tv {
     Set-TvTexto $tv.TvHora (Get-Date).ToString('HH:mm')
@@ -394,6 +442,27 @@ $chkTv.Add_Click({
 $tvLinha = $ui.ChkJoy.Parent
 [void]$tvLinha.Parent.Children.Add($chkTv)
 
+# ---------- Volume ----------
+function Update-Volume {
+    $n = [DGTA.Volume]::Nivel(); $m = [DGTA.Volume]::Mudo()
+    $t = $(if ($n -lt 0) { 'Sem som' } elseif ($m) { 'Mudo' } else { "$n%" })
+    Set-TvTexto $tvBl.volume.sub $t; Set-TvTexto $tv.VoTxt $t
+    Set-TvTexto $tv.VoMudoTxt $(if ($m) { 'Ligar o som' } else { 'Silenciar' })
+    $w = $tv.VoFundo.ActualWidth * [math]::Max(0, $n) / 100
+    $tv.VoBarra.Width = $(if ($w -gt 0) { [math]::Max(26, $w) } else { 0 }); $tv.VoBarra.Opacity = $(if ($m) { 0.35 } else { 1 })
+}
+function Show-Volume { $tv.PainelVolume.Visibility = 'Visible'; $tv.PainelVolume.UpdateLayout(); Update-Volume }
+function Step-Volume([int]$d) {
+    $n = [DGTA.Volume]::Nivel(); if ($n -lt 0) { return }
+    if ($d -gt 0 -and [DGTA.Volume]::Mudo()) { [DGTA.Volume]::Silenciar($false) }
+    [DGTA.Volume]::Mudar($n + $d); Update-Volume
+}
+$tv.VoMudo.Add_Click({ [DGTA.Volume]::Silenciar(-not [DGTA.Volume]::Mudo()); Update-Volume })
+$tv.VoFechar.Add_Click({ $tv.PainelVolume.Visibility = 'Collapsed' })
+# no mouse: clicar ou arrastar na barra
+$tvArrasta = { param($s, $e) if ($e.LeftButton -eq 'Pressed' -and $s.ActualWidth -gt 0) { [DGTA.Volume]::Mudar([int](100 * $e.GetPosition($s).X / $s.ActualWidth)); Update-Volume } }
+$tv.VoFundo.Add_MouseLeftButtonDown($tvArrasta); $tv.VoFundo.Add_MouseMove($tvArrasta)
+
 # ---------- Desligar o PC ----------
 function Show-Energia {
     $tv.EnAviso.Text = $(if (Get-Process larp -ErrorAction SilentlyContinue) { 'O jogo está aberto: o que não foi salvo se perde.' } else { 'O que você quer fazer?' })
@@ -421,7 +490,7 @@ $tv.EnCancelar.Add_Click({ Hide-Energia })
 # De cima para baixo: o painel aberto mais acima e quem recebe o controle. Cada um com o botao que o fecha.
 function Get-TvPaineis {
     @(
-        , @($tv.PainelEnergia, $tv.EnCancelar)
+        , @($tv.PainelEnergia, $tv.EnCancelar); , @($tv.PainelVolume, $tv.VoFechar); , @($btAcao, $btUi.B3); , @($btPainel, $btUi.X)
         , @($painelMods, $(if ($painelMods) { $painelMods.FindName('Fechar') }))
         , @($ui.PainelDiag, $ui.BtnDiagX); , @($ui.PainelSaves, $ui.BtnSavesX); , @($ui.PainelAtualizar, $ui.BtnAtualizarX)
         , @($ui.PainelGraficos, $ui.BtnGraficosX); , @($ui.PainelControles, $ui.BtnControlesX); , @($ui.Previa, $ui.BtnPreviaX)
@@ -445,6 +514,7 @@ function Sync-TvAlvo {
     $script:tvRaiz = $r; $script:tvAlvo = $null
     if ($mesma -and $script:tvArea) { $script:tvAlvo = [DGTA.Nav]::MaisPerto($r, $ui.Raiz, $script:tvArea) }
     elseif ($r -eq $tv.TvInicio -and $script:tvUltimo -and $script:tvUltimo.IsEnabled) { $script:tvAlvo = $script:tvUltimo }   # fechou um painel: volta ao bloco que o abriu
+    elseif ($r -eq $btPainel -and $script:btUltimo -and $script:btUltimo.IsVisible) { $script:tvAlvo = $script:btUltimo; $script:btUltimo = $null }
     elseif ($r -eq $tv.PainelEnergia) { $script:tvAlvo = $tv.EnCancelar }
     elseif ($r -eq $tv.TvInicio -and $tv.TvJogar.IsEnabled) { $script:tvAlvo = $tv.TvJogar }
     elseif ($r -eq $tvNormal -and $ui.BtnJogar.IsEnabled) { $script:tvAlvo = $ui.BtnJogar }
@@ -492,6 +562,7 @@ function Invoke-TvAcao([string]$a) {
     Sync-TvAlvo
     if (-not $script:tvAlvo) { return }
     if ($a -eq 'A') { if ($script:tvRaiz -eq $tv.TvInicio) { $script:tvUltimo = $script:tvAlvo }; [DGTA.Nav]::Clicar($script:tvAlvo); return }
+    if ($script:tvRaiz -eq $tv.PainelVolume -and $a -in 'esquerda', 'direita') { Step-Volume $(if ($a -eq 'direita') { 5 } else { -5 }); return }
     if ($a -in 'cima', 'baixo', 'esquerda', 'direita') {
         $n = [DGTA.Nav]::Proximo($script:tvRaiz, $ui.Raiz, $script:tvAlvo, $a)
         if ($n) { $script:tvAlvo = $n; if ($script:tvRaiz -eq $tv.TvInicio) { $script:tvUltimo = $n } else { $n.BringIntoView() } }
@@ -534,7 +605,7 @@ $tvTimer.Add_Tick({
         if ($ag -ge $script:tvLento) {
             $script:tvLento = $ag.AddSeconds(1)
             $script:tvJoy = [bool](Get-Process Joyxoff -ErrorAction SilentlyContinue)
-            if ($script:tvAtivo) { Update-Tv }
+            if ($script:tvAtivo) { Update-Tv; Update-Volume }
             $c = [DGTA.Pad]::Conectado
             if ($c -and $script:tvPadAntes -eq $false -and -not $script:tvAtivo -and $frente -eq 1) { Show-Aviso 'Controle conectado. Aperte Menu no controle para o modo TV.' }
             $script:tvPadAntes = $c
