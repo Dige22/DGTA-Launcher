@@ -707,7 +707,7 @@ function Format-Quando([datetime]$d) {
             <Button x:Name="BtnGrafEquil" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Equilibrado"/>
             <Button x:Name="BtnGrafBonito" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Mais bonito"/>
             <Button x:Name="BtnGrafPadrao" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Padrão" ToolTip="Frame gen 4x, DLSS Desempenho, texturas no máximo, Reflex ligado, ray tracing baixo, sem desfoque, 60 FPS, VRAM 3,3 GB"/>
-            <Button x:Name="BtnGrafRtx4050" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="RTX4050" ToolTip="Para placas de 6 GB como a RTX 4050: frame gen 4x, DLSS Desempenho, texturas 2 níveis abaixo, ray tracing baixo, 60 FPS, VRAM 3 GB, trânsito, pedestres e distância pela metade e as Extras leves"/>
+            <Button x:Name="BtnGrafRtx4050" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="RTX4050" ToolTip="Para placas de 6 GB como a RTX 4050: frame gen 4x, DLSS Desempenho, texturas 2 níveis abaixo, ray tracing baixo, 60 FPS, VRAM 3 GB, trânsito, pedestres e distância normais e as Extras leves"/>
             <Button x:Name="BtnExtraLeve" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Leve" Visibility="Collapsed" ToolTip="Sombras, reflexos, água e o resto no mais leve"/>
             <Button x:Name="BtnExtraJogo" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Do jogo" Visibility="Collapsed" ToolTip="Tudo como o próprio jogo escolhe (mais pesado)"/>
             <Button x:Name="BtnExtraPadrao" Style="{StaticResource Seletor}" Margin="0,0,8,0" Content="Padrão" Visibility="Collapsed" ToolTip="A configuração recomendada: sombras e reflexos leves, água do jogo"/>
@@ -1718,7 +1718,7 @@ if ($Motor -eq 'vodka') { foreach ($k in 'traffic_density', 'crowd_density', 'dr
 # Botao "RTX4050" (so no VODKA): configuracao completa testada numa RTX 4050 de 6 GB. Vale para as duas abas e para o que so existe no F10.
 $GrafRtx4050 = [ordered]@{
     ray_tracing = 'baixo'; frame_generation = '4x'; upscaler = 'dlss'; upscaler_mode = 'performance'; texture_detail = '2 levels down'; reflex = 'on'; motion_blur = 'off'; frame_rate = '60'; stream_budget = '3000'
-    traffic_density = '50%'; crowd_density = '50%'; draw_scale = '50%'
+    traffic_density = 'default'; crowd_density = 'default'; draw_scale = 'default'
     directional_shadow_quality = 'low'; local_shadow_quality = 'low'; shadow_soft_shadows = 'low'; shadow_grass_shadows = 'low'; shadow_long_shadows = 'off'; shadow_particle_shadows = 'off'
     water_quality = 'low'; water_simulation_quality = 'low'; water_lighting_quality = 'low'; water_reflection_ssr = 'off'
     reflection_quality = 'low'; mirror_quality = 'low'; global_illumination_quality = 'default'; volumetrics_quality = 'low'; volumetrics_lighting_quality = 'low'
