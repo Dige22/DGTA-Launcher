@@ -40,7 +40,8 @@ $env:LARP_MEM_LOG = '1'   # escreve no log a memoria da placa (o diagnostico do 
 # Se der qualquer erro aqui, o jogo abre mesmo assim com o que o VODKA ja tinha.
 $modoEntrada = 'auto'
 try { $modoEntrada = [string](& (Join-Path $bin 'controles-vodka.ps1') -Pasta $here | Select-Object -Last 1) } catch { Write-Warning "controles: $_" }
-if ($modoEntrada -eq 'pad') { $env:LARP_MNK = '0' }
+# so controle: sem teclado/mouse, e os icones ficam sempre os do Xbox (no 'auto' qualquer tremida do mouse troca para os do teclado)
+if ($modoEntrada -eq 'pad') { $env:LARP_MNK = '0'; $env:LARP_PROMPTS = 'xbox' }
 Write-Host "controles: $modoEntrada"
 
 $logs = Join-Path $here 'logs'
@@ -57,6 +58,41 @@ Write-Host "options.ini: $($opt['frame_rate']) frames a second, stream budget $(
 $p = Start-Process -FilePath (Join-Path $bin 'larp.exe') -ArgumentList $args_ -NoNewWindow -PassThru `
     -RedirectStandardOutput $log -RedirectStandardError "$log.err"
 $null = $p.Handle
+# So controle: o VODKA nao esconde o ponteiro do mouse. Com o jogo na frente e o mouse parado ha 2 s, ele vai para o canto
+# da tela (mexer no mouse traz de volta, para usar o F10). Se der erro, so espera o jogo fechar.
+if ($modoEntrada -eq 'pad') {
+    try {
+        Add-Type -TypeDefinition @"
+using System; using System.Runtime.InteropServices;
+public static class Ponteiro {
+    [StructLayout(LayoutKind.Sequential)] struct CI { public int Tam, Flags; public IntPtr Cursor; public int X, Y; }
+    [StructLayout(LayoutKind.Sequential)] struct RC { public int L, T, R, B; }
+    [StructLayout(LayoutKind.Sequential)] struct MI { public int Tam; public RC Tela, Util; public uint F; }
+    [DllImport("user32.dll")] static extern bool GetCursorInfo(ref CI c);
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint f);
+    [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MI i);
+    [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+    static Ponteiro() { SetProcessDPIAware(); }
+    static int ux, uy; static DateTime desde = DateTime.UtcNow;
+    public static bool Guardar(int jogo) {
+        uint pid; IntPtr h = GetForegroundWindow(); GetWindowThreadProcessId(h, out pid);
+        CI c = new CI(); c.Tam = Marshal.SizeOf(typeof(CI));
+        if (pid != (uint)jogo || !GetCursorInfo(ref c) || (c.Flags & 1) == 0) { desde = DateTime.UtcNow; return false; }
+        if (c.X != ux || c.Y != uy) { ux = c.X; uy = c.Y; desde = DateTime.UtcNow; return false; }
+        MI m = new MI(); m.Tam = Marshal.SizeOf(typeof(MI));
+        if ((DateTime.UtcNow - desde).TotalSeconds < 2 || !GetMonitorInfo(MonitorFromWindow(h, 2), ref m)) return false;
+        int x = m.Tela.R - 1, y = m.Tela.B - 1;
+        if (c.X == x && c.Y == y) return false;
+        SetCursorPos(x, y); ux = x; uy = y; return true;
+    }
+}
+"@
+        while (-not $p.WaitForExit(400)) { [void][Ponteiro]::Guardar($p.Id) }
+    } catch {}
+}
 $p.WaitForExit()
 Get-Content "$log.err" | Add-Content $log
 Remove-Item -LiteralPath "$log.err"

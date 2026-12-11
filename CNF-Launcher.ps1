@@ -1464,6 +1464,14 @@ $ui.BtnAvisoX.Add_Click({ $ui.Aviso.Visibility = 'Collapsed'; Remove-Item $ErroF
 
 # ---------- Jogo rodando ----------
 $script:rodando = $null
+# JoyXoff fechado para jogar: abre de novo quando o jogo fecha (ao abrir o launcher, ou com ele ja aberto)
+function Resume-Joy {
+    if ($Captura -or -not (Test-Path $JoyMarca)) { return }
+    $jx = ([string](Get-Content $JoyMarca -TotalCount 1 -Encoding UTF8)).Trim(); Remove-Item $JoyMarca -Force -ErrorAction SilentlyContinue
+    if ($jx -and (Test-Path $jx) -and -not (Get-Process Joyxoff -ErrorAction SilentlyContinue)) {
+        try { Start-Process $jx -WorkingDirectory (Split-Path $jx) -WindowStyle Minimized; $script:tvVoltar = (Get-Date).AddMilliseconds(1500) } catch {}     # tvVoltar: se ele pular na frente, o launcher volta
+    }
+}
 function Update-Rodando {
     $agora = [bool](Get-Process larp -ErrorAction SilentlyContinue)
     if ($agora) {
@@ -1479,7 +1487,7 @@ function Update-Rodando {
         $ui.BtnJogar.IsEnabled = -not $agora
         $ui.TxtJogar.Text = $(if ($agora) { 'JOGANDO' } else { 'JOGAR' })
         $ui.IcoJogar.Visibility = $(if ($agora) { 'Collapsed' } else { 'Visible' })
-        if (-not $agora) { $ui.CardJogando.Visibility = 'Collapsed'; if ($null -ne $script:rodando) { [void](Update-Stats) } }
+        if (-not $agora) { Resume-Joy; $ui.CardJogando.Visibility = 'Collapsed'; if ($null -ne $script:rodando) { [void](Update-Stats) } }
         $script:rodando = $agora
     }
 }
@@ -1529,7 +1537,11 @@ $ui.BtnJogar.Add_Click({
     $livreAntes = Get-RamLivreGB
     $res = @()
     # guarda onde esta o JoyXoff para abrir de novo quando o jogo fechar
-    if ($joy) { $jp = Get-Process Joyxoff -ErrorAction SilentlyContinue | Select-Object -First 1; if ($jp -and $jp.Path) { Set-Content $JoyMarca $jp.Path -Encoding UTF8 } }
+    # (mesmo que ele ja estivesse fechado: com a chave ligada, ele sempre volta depois do jogo)
+    if ($joy) {
+        $jp = Get-Process Joyxoff -ErrorAction SilentlyContinue | Select-Object -First 1; $jx = $(if ($jp -and $jp.Path) { $jp.Path } elseif ($JoyExe) { $JoyExe })
+        if ($jx) { Set-Content $JoyMarca $jx -Encoding UTF8 }
+    }
     try { $res = @(& $Limpar -Modo $modo -FecharJoyxoff:$joy) } catch {}
     Start-Sleep -Milliseconds 800
     $liberou = [math]::Max(0, (Get-RamLivreGB) - $livreAntes)
@@ -1554,6 +1566,11 @@ $ui.BtnJogar.Add_Click({
     $argumentos = '--jogo "{0}" --dados "{1}" --perfil {2} --modo {3} --lembrete {4} --controle {5} --reabrir "{6}"' -f `
         $JogoDir, $Dados, $cfg.perfil, $modo, [int]$cfg.lembrete, $(if ($cfg.controle -or $script:atalhos.mira_clique -eq '1' -or $script:atalhos.mira_r3_1p -eq '1' -or $joy) { 1 } else { 0 }), $(if ($cfg.reabrir) { $Vbs } else { '' })
     try { [void](Repair-TeclaMira) } catch {}
+    # o vigia da partida anterior ainda pode estar guardando ela (jogo fechado pelo controle): so cabe um por vez
+    for ($i = 0; $i -lt 400 -and (Get-Process vigia -ErrorAction SilentlyContinue); $i++) {
+        if ($i -eq 0) { $ui.OverlayTxt.Text = 'Guardando a partida anterior...'; Update-Tela }
+        Start-Sleep -Milliseconds 250
+    }
     Start-Process -FilePath $Vigia -ArgumentList $argumentos -WorkingDirectory $Raiz
 
     # Fecha assim que o jogo abrir (ou depois de 25 s, se ele demorar).
@@ -2508,11 +2525,6 @@ try { Add-IntroTela } catch {}
 
 # ---------- Inicio ----------
 $janela.Add_Loaded({
-    # JoyXoff fechado para jogar: abre de novo (o jogo ja fechou)
-    if (-not $Captura -and (Test-Path $JoyMarca) -and -not (Get-Process larp -ErrorAction SilentlyContinue)) {
-        $jx = (Get-Content $JoyMarca -TotalCount 1 -Encoding UTF8).Trim(); Remove-Item $JoyMarca -Force -ErrorAction SilentlyContinue
-        if ($jx -and (Test-Path $jx) -and -not (Get-Process Joyxoff -ErrorAction SilentlyContinue)) { try { Start-Process $jx -WorkingDirectory (Split-Path $jx) } catch {} }
-    }
     $s = @(Update-Stats)
     if (Test-Path $ErroFile) { Show-Aviso ((Get-Content $ErroFile -Raw -Encoding UTF8).Trim()) -Log }
     elseif ($PosSessao -and $s.Count) {

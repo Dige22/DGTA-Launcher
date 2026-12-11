@@ -433,7 +433,7 @@ function Update-TvAtalho {
 $chkTv = New-Object Windows.Controls.CheckBox
 $chkTv.Style = $janela.FindResource('Chave'); $chkTv.Margin = '0,12,0,0'; $chkTv.HorizontalAlignment = 'Left'
 $chkTv.Content = 'Abrir pelo controle (segurar L1 + R1 + Start)'
-$chkTv.ToolTip = 'De qualquer lugar do Windows, com o launcher fechado ou não. Deixa um programa leve em segundo plano, que abre junto com o Windows. Não funciona com o jogo aberto.'
+$chkTv.ToolTip = 'De qualquer lugar do Windows, com o launcher fechado ou não. Dentro do jogo, segurar por 2 segundos fecha o jogo e volta para cá. Deixa um programa leve em segundo plano, que abre junto com o Windows.'
 $chkTv.IsChecked = $script:tvAtalho
 $chkTv.Add_Click({
     $script:tvAtalho = [bool]$chkTv.IsChecked; Save-Tv
@@ -605,6 +605,8 @@ $tvTimer.Add_Tick({
         if ($ag -ge $script:tvLento) {
             $script:tvLento = $ag.AddSeconds(1)
             $script:tvJoy = [bool](Get-Process Joyxoff -ErrorAction SilentlyContinue)
+            # jogo fechado pelo controle: o launcher abre antes de o vigia gravar a partida; atualiza o historico quando ela chegar
+            $w = [IO.File]::GetLastWriteTimeUtc((Join-Path $Dados 'sessoes.jsonl')); if ($script:tvSessoes -and $w -ne $script:tvSessoes) { [void](Update-Stats) }; $script:tvSessoes = $w
             if ($script:tvAtivo) { Update-Tv; Update-Volume }
             $c = [DGTA.Pad]::Conectado
             if ($c -and $script:tvPadAntes -eq $false -and -not $script:tvAtivo -and $frente -eq 1) { Show-Aviso 'Controle conectado. Aperte Menu no controle para o modo TV.' }
