@@ -26,7 +26,7 @@ if (-not (Test-Path $controls)) { return $modo }
 # versao do VODKA (VERSAO.txt, "v0.7.0")
 $v07 = $false
 try { $vt = (Get-Content (Join-Path $Pasta 'VERSAO.txt') -TotalCount 1).Trim().TrimStart('v', 'V'); $v07 = [version]($vt -replace '[^0-9.].*$', '') -ge [version]'0.7' } catch {}
-$marca = '# formato do VODKA 0.7 (acoes do esquema padrao)'
+$marca = '# formato do VODKA 0.7 (acoes do esquema padrao, v2: corpo a corpo e buzina)'
 $temMarca = (Test-Path $bindings) -and ([IO.File]::ReadAllText($bindings).Contains($marca))
 if (-not $Forcar -and $temMarca -eq $v07 -and (Test-Path $bindings) -and (Get-Item $bindings).LastWriteTime -ge (Get-Item $controls).LastWriteTime) { return $modo }
 
@@ -47,13 +47,14 @@ function ConvertTo-Teclas([string]$v) {
 # nome do CNF -> botao do VODKA (os nomes do controls.ini do CNF ja sao botoes: sprint = A, crouch = L3, reload = B...)
 $mapa = [ordered]@{
     move_up = 'MoveUp'; move_down = 'MoveDown'; move_left = 'MoveLeft'; move_right = 'MoveRight'
-    sprint = 'A'; confirm = 'A'; reload = 'B'; cancel = 'B'; jump = 'X'; enter_vehicle = 'Y'; interact = 'DpadRight'
+    sprint = 'A'; confirm = 'A'; reload = 'B'; cancel = 'B'; jump = 'X'; melee = 'X'; enter_vehicle = 'Y'; interact = 'DpadRight'
     crouch = 'LS'; look_behind = 'RS'; weapon_wheel = 'LB'; cover = 'RB'; view = 'View'; menu = 'Menu'; pause = 'Menu'
     dpad_up = 'DpadUp'; dpad_down = 'DpadDown'; dpad_left = 'DpadLeft'; dpad_right = 'DpadRight'
     aim_key = 'LT'; shoot_key = 'RT'; focus = 'Focus'; handbrake = 'Handbrake'; headlights = 'Headlights'; right_stick_mouse = 'RightStickMouse'
 }
 # VODKA 0.7: no esquema padrao do GTA correr = A, pular = X, agachar = L3, recarregar = B
-if ($v07) { $mapa.crouch = 'A'; $mapa.sprint = 'X'; $mapa.reload = 'LS'; $mapa.jump = 'B' }
+# o corpo a corpo e o mesmo botao do recarregar (desarmado ele bate)
+if ($v07) { $mapa.crouch = 'A'; $mapa.sprint = 'X'; $mapa.reload = 'LS'; $mapa.jump = 'B'; $mapa.melee = 'B' }
 # o que o VODKA traz de fabrica e o CNF nao tem (fica igual ao padrao do VODKA)
 $saida = [ordered]@{
     LT = @('MOUSE2'); RT = @('MOUSE1'); A = @(); B = @(); X = @(); Y = @(); LB = @(); RB = @(); LS = @(); RS = @(); Menu = @(); View = @()
@@ -101,6 +102,12 @@ $linhas = @(
     'LookLeft = J'
     'LookRight = L'
 )
+# Buzina (VODKA 0.7): so se a tecla nao fizer outra coisa (o VODKA tira a buzina de quem ja tem acao: E sairia do carro)
+if ($v07 -and $cnf.ContainsKey('horn')) {
+    $hb = @(ConvertTo-Teclas $cnf['horn']) | Select-Object -First 1
+    $usadas = @(foreach ($k in $saida.Keys) { $saida[$k] })
+    if ($hb -and $hb -notin $usadas -and $hb -notin 'G', 'X', 'CTRL', 'Q', 'E') { $saida['Horn'] = @($hb) }
+}
 foreach ($k in 'Handbrake', 'Headlights', 'RightStickMouse') { if ($saida[$k].Count -gt 1) { $saida[$k] = @($saida[$k][0]) } }   # o VODKA aceita so uma tecla nesses
 foreach ($k in $saida.Keys) {
     $v = if ($saida[$k].Count) { ($saida[$k] | ForEach-Object { if ($_.Length -gt 1) { $_.Substring(0, 1) + $_.Substring(1).ToLowerInvariant() } else { $_ } }) -join ', ' } else { 'none' }

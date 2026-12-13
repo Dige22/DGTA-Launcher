@@ -1210,6 +1210,9 @@ function Set-Captura([string]$nome) {
     try {
         Set-Tecla $chave $nome; Set-PerfilTeclas
         $ui.TxtTeclasAviso.Text = "$($AcoesTeclado[$chave]): $(Format-Tecla $nome)"
+        # a mesma tecla em outra acao: as duas disparam juntas e o jogo faz uma ou outra (parece que "as vezes funciona")
+        $v = Read-Teclas; $outras = @(foreach ($k in $AcoesTeclado.Keys) { if ($k -ne $chave -and $k -notin 'handbrake', 'horn', 'headlights', 'radio_wheel' -and (@(([string]$v[$k]) -split ',' | ForEach-Object { $_.Trim().ToUpper() }) -contains $nome.ToUpper())) { $AcoesTeclado[$k] } })
+        if ($outras.Count) { $ui.TxtTeclasAviso.Text += "  •  Atenção: essa tecla também está em " + ($outras -join ', ') + ". Troque lá para não fazer as duas coisas juntas." }
     } catch { $ui.TxtTeclasAviso.Text = 'Não consegui salvar: ' + $_.Exception.Message }
     Stop-Captura
 }
