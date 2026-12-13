@@ -1,4 +1,4 @@
-﻿# Atualizador do VODKA (github.com/skuza-oss/vodka) para o DGTA Launcher. Mesmo formato de status/info do
+﻿# Atualizador do VODKA (github.com/skuza-oss/vodka) e do Whiskey (-Motor whiskey, C:\Jogos\WHISKEY) para o DGTA Launcher. Mesmo formato de status/info do
 # atualizar-cnf.ps1, para o painel Atualizações funcionar igual com os dois motores.
 #
 #   atualizar-vodka.ps1 -Acao Procurar|Baixar|Instalar|ApagarAntigas|InstalarNovo -Dados <dados\vodka do launcher> [-Cnf <pasta do CNF>]
@@ -14,21 +14,26 @@
 param(
     [Parameter(Mandatory)][ValidateSet('Procurar', 'Baixar', 'Instalar', 'ApagarAntigas', 'InstalarNovo')][string]$Acao,
     [Parameter(Mandatory)][string]$Dados,
-    [string]$Pasta = 'C:\Jogos\VODKA',
-    [string]$Cnf
+    [string]$Pasta,
+    [string]$Cnf,
+    # whiskey: o Whiskey (github.com/nerofrizzy/Whiskey), feito em cima do VODKA e no mesmo formato
+    [ValidateSet('vodka', 'whiskey')][string]$Motor = 'vodka'
 )
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$Repo = 'skuza-oss/vodka'
+$Repo = if ($Motor -eq 'whiskey') { 'nerofrizzy/Whiskey' } else { 'skuza-oss/vodka' }
+$NomeMotor = if ($Motor -eq 'whiskey') { 'Whiskey' } else { 'VODKA' }
+$ExeNome = if ($Motor -eq 'whiskey') { 'whiskey.exe' } else { 'vodka.exe' }
+if (-not $Pasta) { $Pasta = if ($Motor -eq 'whiskey') { 'C:\Jogos\WHISKEY' } else { 'C:\Jogos\VODKA' } }
 $Api = "https://api.github.com/repos/$Repo"
 $Site = "https://github.com/$Repo"
 $Raiz = $PSScriptRoot
-$PastaDown = Join-Path $Raiz 'downloads\vodka'
+$PastaDown = Join-Path $Raiz ('downloads\' + $Motor)
 $StatusFile = Join-Path $Dados 'atualizacao-status.json'
 $InfoFile = Join-Path $Dados 'atualizacao-info.json'
 $Bin = Join-Path $Pasta 'bin'
 $PastaBackup = Join-Path $Pasta 'backup'
-$Arquivo = 'vodka-win64.zip'
+$Arquivo = if ($Motor -eq 'whiskey') { 'whiskey-win64.zip' } else { 'vodka-win64.zip' }
 New-Item -ItemType Directory -Force $Dados, $PastaDown | Out-Null
 
 function Write-Json($obj, [string]$arq) {
@@ -96,7 +101,7 @@ function Save-Zip($rel) {
             $out.Write($buf, 0, $n); $feito += $n
             if (((Get-Date) - $ultimo).TotalMilliseconds -gt 400) {
                 $ultimo = Get-Date
-                Set-Status 'rodando' ("Baixando o VODKA {0}: {1:N1} de {2:N1} MB" -f $rel.tag, ($feito / 1MB), ($total / 1MB)) ([math]::Round(100.0 * $feito / $total, 1))
+                Set-Status 'rodando' ("Baixando o $NomeMotor {0}: {1:N1} de {2:N1} MB" -f $rel.tag, ($feito / 1MB), ($total / 1MB)) ([math]::Round(100.0 * $feito / $total, 1))
             }
         }
     } finally { $out.Close(); $in.Close(); $resp.Close() }
@@ -148,10 +153,10 @@ $script:backupFeito = $null; $script:stageNovo = $null
 try {
     switch ($Acao) {
         'Procurar' {
-            Set-Status 'rodando' 'Procurando versão nova do VODKA no GitHub...'
+            Set-Status 'rodando' "Procurando versão nova do $NomeMotor no GitHub..."
             $info = Get-InfoCompleta (Find-Atualizacao)
             Write-Json $info $InfoFile
-            Set-Status 'ok' $(if ($info.tem_nova) { "Nova versão do VODKA disponível: $($info.nova)." } else { "Você já está na versão mais nova do VODKA ($($info.instalada))." })
+            Set-Status 'ok' $(if ($info.tem_nova) { "Nova versão do $NomeMotor disponível: $($info.nova)." } else { "Você já está na versão mais nova do $NomeMotor ($($info.instalada))." })
         }
 
         'Baixar' {
@@ -161,12 +166,12 @@ try {
             [void](Save-Zip $rel)
             Get-ChildItem $PastaDown -File | Where-Object { $_.Name -ne $rel.arquivo -and $_.Name -ne ($rel.arquivo + '.ok') } | Remove-Item -Force -ErrorAction SilentlyContinue
             Write-Json (Get-InfoCompleta $rel) $InfoFile
-            Set-Status 'ok' "VODKA $($rel.tag) baixado e conferido. Pronto para instalar."
+            Set-Status 'ok' "$NomeMotor $($rel.tag) baixado e conferido. Pronto para instalar."
         }
 
         'Instalar' {
             if (Get-Process larp -ErrorAction SilentlyContinue) { throw 'o jogo está aberto. Feche o jogo antes de instalar.' }
-            if (-not (Test-Path (Join-Path $Bin 'larp.exe'))) { throw "o VODKA não está instalado em $Pasta." }
+            if (-not (Test-Path (Join-Path $Bin 'larp.exe'))) { throw "o $NomeMotor não está instalado em $Pasta." }
             Set-Status 'rodando' 'Preparando a instalação...' 0
             $rel = Get-RelSalvo
             if (-not $rel) { throw 'baixe a atualização primeiro.' }
@@ -179,8 +184,8 @@ try {
             Set-Status 'rodando' 'Extraindo...' 10
             $tmp = Join-Path $Pasta ('_tmp_' + [guid]::NewGuid().ToString('N').Substring(0, 8))
             Expand-Archive $zip $tmp -Force
-            $exe = Get-ChildItem $tmp -Recurse -File -Filter 'vodka.exe' | Select-Object -First 1
-            if (-not $exe) { Remove-Item $tmp -Recurse -Force; throw 'o zip não tem o vodka.exe.' }
+            $exe = Get-ChildItem $tmp -Recurse -File -Filter $ExeNome | Select-Object -First 1
+            if (-not $exe) { Remove-Item $tmp -Recurse -Force; throw "o zip não tem o $ExeNome." }
             $src = $exe.DirectoryName
             if (-not (Test-Path (Join-Path $src 'shader-replace'))) { Remove-Item $tmp -Recurse -Force; throw 'o zip não tem a pasta shader-replace.' }
 
@@ -189,7 +194,7 @@ try {
             $bk = Join-Path $PastaBackup $velha
             if (Test-Path $bk) { $bk = "$bk-" + (Get-Date -Format 'yyyyMMdd-HHmmss') }
             New-Item -ItemType Directory -Force (Join-Path $bk 'bin') | Out-Null
-            $itensBin = @(Get-ChildItem $src | Where-Object { $_.Name -notin $Docs } | ForEach-Object { if ($_.Name -eq 'vodka.exe') { 'larp.exe' } else { $_.Name } })
+            $itensBin = @(Get-ChildItem $src | Where-Object { $_.Name -notin $Docs } | ForEach-Object { if ($_.Name -eq $ExeNome) { 'larp.exe' } else { $_.Name } })
             foreach ($n in $itensBin) { $p = Join-Path $Bin $n; if (Test-Path $p) { Copy-Item $p (Join-Path $bk 'bin') -Recurse -Force } }
             foreach ($n in $Docs + 'VERSAO.txt') { $p = Join-Path $Pasta $n; if (Test-Path $p) { Copy-Item $p $bk -Force } }
             $script:backupFeito = [pscustomobject]@{ pasta = $bk; itens = $itensBin; tmp = $tmp }
@@ -198,7 +203,7 @@ try {
             Set-Status 'rodando' 'Instalando os arquivos novos...' 50
             foreach ($item in Get-ChildItem $src) {
                 if ($item.Name -in $Docs) { Copy-Item $item.FullName $Pasta -Force; continue }
-                $nome = if ($item.Name -eq 'vodka.exe') { 'larp.exe' } else { $item.Name }
+                $nome = if ($item.Name -eq $ExeNome) { 'larp.exe' } else { $item.Name }
                 if ($nome -in $Nossos) { continue }
                 $dest = Join-Path $Bin $nome
                 if ($item.PSIsContainer) { if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }; Copy-Item $item.FullName $dest -Recurse -Force }
@@ -218,21 +223,21 @@ try {
             $script:backupFeito = $null
             Remove-Item $zip, "$zip.ok" -Force -ErrorAction SilentlyContinue
             try { Write-Json (Get-InfoCompleta $rel) $InfoFile } catch {}
-            Set-Status 'ok' "VODKA $($rel.tag) instalado! Seus saves e configurações continuam. A versão $velha ficou guardada como backup." 100
+            Set-Status 'ok' "$NomeMotor $($rel.tag) instalado! Seus saves e configurações continuam. A versão $velha ficou guardada como backup." 100
         }
 
         'InstalarNovo' {
             if (Get-Process larp -ErrorAction SilentlyContinue) { throw 'o jogo está aberto. Feche o jogo antes de instalar.' }
-            if (Test-Path (Join-Path $Bin 'larp.exe')) { throw "o VODKA já está instalado em $Pasta." }
+            if (Test-Path (Join-Path $Bin 'larp.exe')) { throw "o $NomeMotor já está instalado em $Pasta." }
             if ((Test-Path $Pasta) -and @(Get-ChildItem $Pasta -Force).Count) { throw "a pasta $Pasta já existe e não está vazia. Renomeie ou apague ela antes." }
             $base = Join-Path $Raiz 'vodka-base'
             foreach ($n in 'launch.ps1', 'controles-vodka.ps1', 'options.ini') { if (-not (Test-Path (Join-Path $base $n))) { throw "falta o arquivo vodka-base\$n do launcher. Atualize o launcher." } }
-            if (-not $Cnf -or -not (Test-Path (Join-Path $Cnf 'game-dir.txt'))) { throw 'instale e abra o CNF primeiro: o VODKA usa a mesma pasta do jogo que ele.' }
+            if (-not $Cnf -or -not (Test-Path (Join-Path $Cnf 'game-dir.txt'))) { throw "instale e abra o CNF primeiro: o $NomeMotor usa a mesma pasta do jogo que ele." }
             $gameDir = (Get-Content (Join-Path $Cnf 'game-dir.txt') -TotalCount 1).Trim()
             if (-not $gameDir -or -not (Test-Path $gameDir)) { throw "a pasta do jogo que o CNF usa ($gameDir) não foi encontrada." }
 
             # 1. baixa a versao mais nova (ou usa a que ja esta baixada e conferida)
-            Set-Status 'rodando' 'Procurando a versão mais nova do VODKA...' 0
+            Set-Status 'rodando' "Procurando a versão mais nova do $NomeMotor..." 0
             $rel = Get-RelSalvo
             if (-not $rel) { $rel = Find-Atualizacao }
             $zip = Join-Path $PastaDown $rel.arquivo
@@ -248,25 +253,27 @@ try {
             Set-Status 'rodando' 'Extraindo...' 40
             $tmp = Join-Path $stage '_tmp_'
             Expand-Archive $zip $tmp -Force
-            $exe = Get-ChildItem $tmp -Recurse -File -Filter 'vodka.exe' | Select-Object -First 1
-            if (-not $exe) { throw 'o zip não tem o vodka.exe.' }
+            $exe = Get-ChildItem $tmp -Recurse -File -Filter $ExeNome | Select-Object -First 1
+            if (-not $exe) { throw "o zip não tem o $ExeNome." }
             $src = $exe.DirectoryName
             if (-not (Test-Path (Join-Path $src 'shader-replace'))) { throw 'o zip não tem a pasta shader-replace.' }
             foreach ($item in Get-ChildItem $src) {
                 if ($item.Name -in $Docs) { Copy-Item $item.FullName $stage -Force; continue }
-                $nome = if ($item.Name -eq 'vodka.exe') { 'larp.exe' } else { $item.Name }
+                $nome = if ($item.Name -eq $ExeNome) { 'larp.exe' } else { $item.Name }
                 Copy-Item $item.FullName (Join-Path $stage "bin\$nome") -Recurse -Force
             }
             Remove-Item $tmp -Recurse -Force
 
             # 3. arquivos do launcher e do CNF (so copias)
-            Set-Status 'rodando' 'Copiando a configuração, os controles e os saves do CNF...' 55
+            Set-Status 'rodando' 'Copiando a configuração, os controles e os saves...' 55
             Copy-Item (Join-Path $base 'launch.ps1'), (Join-Path $base 'controles-vodka.ps1') (Join-Path $stage 'bin') -Force
             Copy-Item (Join-Path $base 'options.ini') $stage -Force
             $xi = Join-Path $Cnf 'bin\xinput1_4.dll'; if (Test-Path $xi) { Copy-Item $xi (Join-Path $stage 'bin') -Force }
             foreach ($n in 'game-dir.txt', 'controle-f7.ps1', 'atalhos-controle.ini', 'controls.ini', 'controls.example.ini') {
                 $p = Join-Path $Cnf $n; if (Test-Path $p) { Copy-Item $p $stage -Force }
             }
+            # origem no formato do VODKA (o Whiskey copia do VODKA): leva tambem as opcoes e o mapa do teclado
+            foreach ($n in 'options.ini', 'bindings.ini') { $p = Join-Path $Cnf $n; if (Test-Path $p) { Copy-Item $p $stage -Force } }
             $dadosCnf = Join-Path $Cnf 'data'
             if (Test-Path $dadosCnf) { Copy-Item $dadosCnf (Join-Path $stage 'data') -Recurse -Force } else { New-Item -ItemType Directory (Join-Path $stage 'data') | Out-Null }
             foreach ($n in 'cache', 'logs') { New-Item -ItemType Directory -Force (Join-Path $stage $n) | Out-Null }
@@ -293,21 +300,22 @@ try {
                 Set-ItemProperty $rk -Name (Join-Path $Pasta 'bin\larp.exe') -Value 'GpuPreference=2;'
             } catch {}
             # gera o bindings.ini (teclado) a partir do controls.ini do CNF
-            try { & (Join-Path $Pasta 'bin\controles-vodka.ps1') -Pasta $Pasta -Forcar *>&1 | Out-Null } catch {}
+            # (se ja veio um bindings.ini da origem, ele fica: pode ter ajustes feitos a mao)
+            if (-not (Test-Path (Join-Path $Pasta 'bindings.ini'))) { try { & (Join-Path $Pasta 'bin\controles-vodka.ps1') -Pasta $Pasta -Forcar *>&1 | Out-Null } catch {} }
             Remove-Item $zip, "$zip.ok" -Force -ErrorAction SilentlyContinue
             try { Write-Json (Get-InfoCompleta $rel) $InfoFile } catch {}
-            Set-Status 'ok' "VODKA $($rel.tag) instalado! Ele usa a mesma pasta do jogo do CNF e já tem os seus saves e controles." 100
+            Set-Status 'ok' "$NomeMotor $($rel.tag) instalado! Ele usa a mesma pasta do jogo e já tem os seus saves, gráficos e controles." 100
         }
 
         'ApagarAntigas' {
             if (Get-Process larp -ErrorAction SilentlyContinue) { throw 'o jogo está aberto. Feche o jogo antes.' }
             $antigas = Get-Antigas
-            if (-not $antigas.Count) { Set-Status 'ok' 'Não há versões antigas do VODKA para apagar.'; break }
+            if (-not $antigas.Count) { Set-Status 'ok' "Não há versões antigas do $NomeMotor para apagar."; break }
             $antes = (Get-PSDrive ($Pasta.Substring(0, 1))).Free
             foreach ($a in $antigas) { Set-Status 'rodando' "Apagando o backup $($a.Name)..."; Remove-Item $a.FullName -Recurse -Force }
             $liberou = ((Get-PSDrive ($Pasta.Substring(0, 1))).Free - $antes) / 1MB
             try { $rs = Get-RelSalvo; if ($rs) { Write-Json (Get-InfoCompleta $rs) $InfoFile } } catch {}
-            Set-Status 'ok' ("Backups antigos do VODKA apagados ({0}). Liberou {1:N0} MB." -f (($antigas | ForEach-Object { $_.Name }) -join ', '), $liberou) 100
+            Set-Status 'ok' ("Backups antigos do $NomeMotor apagados ({0}). Liberou {1:N0} MB." -f (($antigas | ForEach-Object { $_.Name }) -join ', '), $liberou) 100
         }
     }
 } catch {
