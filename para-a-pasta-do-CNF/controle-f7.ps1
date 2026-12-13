@@ -27,6 +27,21 @@ public static class PadF7 {
     [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vk);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] static extern bool AttachThreadInput(uint de, uint para, bool junta);
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    // Traz a janela do jogo para a frente (as teclas do atalho so chegam na janela da frente).
+    public static bool TrazerParaFrente(IntPtr h) {
+        if (h == IntPtr.Zero) return false;
+        uint p; uint outra = GetWindowThreadProcessId(GetForegroundWindow(), out p), eu = GetCurrentThreadId();
+        if (IsIconic(h)) ShowWindow(h, 9);
+        bool junto = outra != 0 && outra != eu && AttachThreadInput(eu, outra, true);
+        try { BringWindowToTop(h); SetForegroundWindow(h); } finally { if (junto) AttachThreadInput(eu, outra, false); }
+        return GetForegroundWindow() == h;
+    }
     public const ushort DPAD_UP = 0x0001, DPAD_DOWN = 0x0002, DPAD_LEFT = 0x0004, DPAD_RIGHT = 0x0008, LB = 0x0100, RB = 0x0200;
     // Botoes de todos os controles juntos (OR) e o maior gatilho esquerdo.
     public static ushort Buttons; public static byte LeftTrigger;
@@ -168,6 +183,17 @@ while (-not ($jogo = Get-Process larp -ErrorAction SilentlyContinue | Select-Obj
 $pidJogo = [uint32]$jogo.Id
 Write-Aj "jogo aberto (pid $pidJogo)"
 
+# Quem esta na frente (para o log): nome e pid do processo da janela da frente
+function Get-NomeFrente { $p = [PadF7]::ForegroundPid(); $n = try { (Get-Process -Id $p -ErrorAction Stop).ProcessName } catch { '?' }; "$n (pid $p)" }
+# Atalho com o jogo fora da frente: traz o jogo para a frente antes, senao a tecla vai para outra janela
+function Show-Jogo {
+    try { $jogo.Refresh() } catch {}
+    $ok = [PadF7]::TrazerParaFrente($jogo.MainWindowHandle)
+    Write-Aj ("jogo nao estava na frente (frente: {0}): trouxe = {1}" -f $script:nomeFrente, $ok)
+    if ($ok) { Start-Sleep -Milliseconds 150 }
+}
+$naJanelaAntes = $null; $nomeFrente = ''
+
 # Teclas que soltam a mira por clique: F, E (veiculo), Esc, P (pausa)
 $soltaMira = @(0x46, 0x45, 0x1B, 0x50)
 $mirando = $false; $direitoAntes = $false; $soltaAntes = $false; $f7Antes = $false
@@ -193,6 +219,11 @@ try {
         [PadF7]::Poll()
         $bt = [PadF7]::Buttons
         $naJanela = [PadF7]::ForegroundPid() -eq $pidJogo
+        if ($naJanela -ne $naJanelaAntes) {
+            if (-not $naJanela) { $nomeFrente = Get-NomeFrente }
+            Write-Aj $(if ($naJanela) { 'jogo voltou para a frente' } else { "jogo saiu da frente: $nomeFrente" })
+            $naJanelaAntes = $naJanela
+        }
 
         # 0) JoyXoff so fora do jogo (espera o jogo ter aparecido na frente uma vez, para nao abrir durante o carregamento)
         if ($joyExe) {
@@ -214,6 +245,7 @@ try {
                     $b.Taps.Add($agora)
                     $b.Taps.RemoveAll([Predicate[datetime]]{ param($x) ($agora - $x).TotalMilliseconds -gt $janelaMs }) | Out-Null
                     if ($b.Taps.Count -ge $toques) {
+                        if (-not $naJanela) { Show-Jogo }
                         [PadF7]::PressKey([byte]$b.Key); $b.Taps.Clear()
                         Write-Aj ("atalho do D-pad: tecla 0x{0:X2}" -f $b.Key)
                         if ($b.Key -eq 0x76) { Switch-PrimeiraPessoa 'controle' }   # F7 pelo controle

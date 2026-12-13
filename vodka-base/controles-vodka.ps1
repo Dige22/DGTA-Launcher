@@ -6,6 +6,9 @@
 #    So reescreve o bindings.ini quando o controls.ini e mais novo (mudado no launcher); o que mudar no F10 -> Controls
 #    do VODKA fica. O bindings.ini anterior vai para bindings.ini.bak. Tecla desconhecida e pulada (o VODKA desligaria
 #    o teclado inteiro com uma tecla que ele nao conhece).
+# 3. VODKA 0.7.0 ou mais novo: cada botao do bindings.ini passou a ser "o que esse botao faz no esquema PADRAO do
+#    GTA" (o VODKA converte para o esquema escolhido no jogo). Os nomes do CNF sao botoes do esquema do jogador
+#    (sprint = A pula, crouch = LS corre...), entao correr, pular, agachar e recarregar vao para os botoes do padrao.
 param([string]$Pasta = (Split-Path -Parent $PSScriptRoot), [switch]$Forcar)
 $ErrorActionPreference = 'Stop'
 
@@ -20,7 +23,12 @@ if (Test-Path $menuIni) {
 $controls = Join-Path $Pasta 'controls.ini'
 $bindings = Join-Path $Pasta 'bindings.ini'
 if (-not (Test-Path $controls)) { return $modo }
-if (-not $Forcar -and (Test-Path $bindings) -and (Get-Item $bindings).LastWriteTime -ge (Get-Item $controls).LastWriteTime) { return $modo }
+# versao do VODKA (VERSAO.txt, "v0.7.0")
+$v07 = $false
+try { $vt = (Get-Content (Join-Path $Pasta 'VERSAO.txt') -TotalCount 1).Trim().TrimStart('v', 'V'); $v07 = [version]($vt -replace '[^0-9.].*$', '') -ge [version]'0.7' } catch {}
+$marca = '# formato do VODKA 0.7 (acoes do esquema padrao)'
+$temMarca = (Test-Path $bindings) -and ([IO.File]::ReadAllText($bindings).Contains($marca))
+if (-not $Forcar -and $temMarca -eq $v07 -and (Test-Path $bindings) -and (Get-Item $bindings).LastWriteTime -ge (Get-Item $controls).LastWriteTime) { return $modo }
 
 $cnf = @{}
 foreach ($ln in Get-Content $controls) {
@@ -44,6 +52,8 @@ $mapa = [ordered]@{
     dpad_up = 'DpadUp'; dpad_down = 'DpadDown'; dpad_left = 'DpadLeft'; dpad_right = 'DpadRight'
     aim_key = 'LT'; shoot_key = 'RT'; focus = 'Focus'; handbrake = 'Handbrake'; headlights = 'Headlights'; right_stick_mouse = 'RightStickMouse'
 }
+# VODKA 0.7: no esquema padrao do GTA correr = A, pular = X, agachar = L3, recarregar = B
+if ($v07) { $mapa.crouch = 'A'; $mapa.sprint = 'X'; $mapa.reload = 'LS'; $mapa.jump = 'B' }
 # o que o VODKA traz de fabrica e o CNF nao tem (fica igual ao padrao do VODKA)
 $saida = [ordered]@{
     LT = @('MOUSE2'); RT = @('MOUSE1'); A = @(); B = @(); X = @(); Y = @(); LB = @(); RB = @(); LS = @(); RS = @(); Menu = @(); View = @()
@@ -67,6 +77,7 @@ $um = { param($v, $pad) if ($v -match '^(1|on|true|yes)$') { '1' } elseif ($v -m
 $linhas = @(
     '# Gerado pelo DGTA Launcher a partir do controls.ini (painel Controles). Pode mudar tambem no F10 -> Controls:'
     '# o launcher so reescreve este arquivo quando voce muda o teclado no launcher.'
+    $(if ($v07) { $marca } else { '# formato antigo do VODKA (botoes do esquema do jogador)' })
     ('Sensitivity = ' + (0.135 * $sens).ToString('0.####', [Globalization.CultureInfo]::InvariantCulture))
     'NativeAim = 1'
     'AimSensitivity = 0.0015'

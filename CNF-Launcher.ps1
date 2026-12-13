@@ -663,6 +663,9 @@ function Format-Quando([datetime]$d) {
 
             <DockPanel Grid.Column="2">
               <TextBlock DockPanel.Dock="Top" Text="TECLADO E MOUSE (PC)" Style="{StaticResource Label}" Margin="0,0,0,4"/>
+              <Border x:Name="AvisoSoControle" DockPanel.Dock="Top" Background="#33FF5C5C" BorderBrush="#FF5C5C" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,2,0,10" Visibility="Collapsed">
+                <TextBlock Foreground="#FFD0D0" FontSize="12.5" TextWrapping="Wrap" Text="Desligado: o modo de entrada está em &quot;Controle&quot;, e assim o jogo ignora o teclado e o mouse. Para as teclas daqui valerem, escolha &quot;Automático&quot; (ou &quot;PC&quot;) ao lado."/>
+              </Border>
               <TextBlock DockPanel.Dock="Top" Style="{StaticResource Sub}" TextWrapping="Wrap" Margin="0,0,0,10"
                          Text="Clique na tecla de uma ação e aperte a nova tecla (ou o botão do meio / laterais do mouse). Esc cancela."/>
               <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
@@ -1030,12 +1033,16 @@ foreach ($painel in $ui.PainelEntrada, $ui.PainelEntrada2) {
             try { Set-Entrada $script:entrada } catch { Show-Aviso ('Não consegui salvar o modo de controle: ' + $_.Exception.Message) }
             foreach ($p in $script:pilulasEntrada) { if ($p.Tag -eq $script:entrada -and -not $p.IsChecked) { $p.IsChecked = $true } }
             $ui.TxtEntradaDica.Text = $EntradasDica[$script:entrada]
+            Update-AvisoTeclado
         })
         [void]$painel.Children.Add($r)
         $script:pilulasEntrada += $r
     }
 }
 $ui.TxtEntradaDica.Text = $EntradasDica[$script:entrada]
+# Modo "Controle": o jogo desliga teclado e mouse (no VODKA, LARP_MNK=0), entao as teclas do painel nao valem
+function Update-AvisoTeclado { $ui.AvisoSoControle.Visibility = $(if ($script:entrada -eq 'pad') { 'Visible' } else { 'Collapsed' }) }
+Update-AvisoTeclado
 
 # ---------- Atalhos do D-pad (atalhos-controle.ini, lido pelo controle-f7.ps1) ----------
 function Read-Atalhos {
@@ -1242,7 +1249,7 @@ function Show-Controles {
     $script:atalhos = Read-Atalhos
     foreach ($r in $ui.PainelToques.Children) { $r.IsChecked = ([int]$r.Tag -eq [int]$script:atalhos.toques) }
     $ui.ChkLbRb.IsChecked = ($script:atalhos.segurar_lb_rb -ne '0')
-    Update-Atalhos; Update-Teclas
+    Update-Atalhos; Update-Teclas; Update-AvisoTeclado
     $ui.TxtTeclasAviso.Text = ''
     $ui.PainelControles.Visibility = 'Visible'
 }
@@ -1574,6 +1581,8 @@ $ui.BtnJogar.Add_Click({
     $argumentos = '--jogo "{0}" --dados "{1}" --perfil {2} --modo {3} --lembrete {4} --controle {5} --reabrir "{6}"' -f `
         $JogoDir, $Dados, $cfg.perfil, $modo, [int]$cfg.lembrete, $(if ($cfg.controle -or $script:atalhos.mira_clique -eq '1' -or $script:atalhos.mira_r3_1p -eq '1' -or $joy) { 1 } else { 0 }), $(if ($cfg.reabrir) { $Vbs } else { '' })
     try { [void](Repair-TeclaMira) } catch {}
+    # VODKA: o tradutor de teclas (controles-vodka.ps1) so ia para a pasta do jogo ao instalar o VODKA; leva a versao do launcher
+    if ($Motor -eq 'vodka') { try { $cvNovo = Join-Path $Raiz 'vodka-base\controles-vodka.ps1'; $cvJogo = Join-Path $JogoDir 'bin\controles-vodka.ps1'; if ((Test-Path $cvNovo) -and (Test-Path (Split-Path $cvJogo)) -and -not ((Test-Path $cvJogo) -and (Get-FileHash $cvNovo).Hash -eq (Get-FileHash $cvJogo).Hash)) { Copy-Item $cvNovo $cvJogo -Force } } catch {} }
     # o vigia da partida anterior ainda pode estar guardando ela (jogo fechado pelo controle): so cabe um por vez
     for ($i = 0; $i -lt 400 -and (Get-Process vigia -ErrorAction SilentlyContinue); $i++) {
         if ($i -eq 0) { $ui.OverlayTxt.Text = 'Guardando a partida anterior...'; Update-Tela }
