@@ -1750,6 +1750,17 @@ if ($TipoVodka) {
             op = [ordered]@{ '30%' = 'Bem perto'; '50%' = 'Perto'; '70%' = 'Médio'; 'default' = 'Do jogo' } }
     )
 }
+# So no VODKA 0.7.3+, e so com o arquivo do DLSS 5 instalado (bin\dlss-nr-compat para RTX 20/30/40, bin\dlss para RTX 50): DLSS 5, experimental
+if ($Motor -eq 'vodka' -and ((Test-Path (Join-Path $JogoDir 'bin\dlss-nr-compat\nvngx_dlssnr.dll')) -or (Test-Path (Join-Path $JogoDir 'bin\dlss\nvngx_dlssnr.dll')))) {
+    $iNr = [array]::FindIndex([object[]]$Graficos, [Predicate[object]] { param($x) $x.chave -eq 'upscaler_mode' }) + 1
+    $nr = @(
+        @{ chave = 'neural_rendering'; arq = 's'; vazio = 'default'; igual = @{ 'default' = 'off' }; nome = 'DLSS 5 (experimental)'; dica = 'IA da NVIDIA que deixa a imagem final mais realista. Pesa muito na placa e na memória dela: o FPS cai. Precisa do DLSS ligado. Se o jogo fechar, desligue aqui. Também liga e desliga no F10 com o jogo aberto.'
+            op = [ordered]@{ 'off' = 'Desligado'; 'on' = 'Ligado' } }
+        @{ chave = 'neural_rendering_scale'; arq = 's'; vazio = 'default'; igual = @{ 'default' = '100%' }; nome = 'Resolução do DLSS 5'; dica = 'Tamanho em que a IA trabalha. Menor = mais leve, com menos detalhe. A tela continua em 1080p.'
+            op = [ordered]@{ '100%' = '100%'; '75%' = '75%'; '50%' = '50%' } }
+    )
+    $Graficos = @($Graficos[0..($iNr - 1)]) + $nr + @($Graficos[$iNr..($Graficos.Count - 1)])
+}
 # valor de VRAM fora da lista (mudado a mao no options.ini): aparece como opcao tambem
 $vramAtual = $(try { foreach ($l in [IO.File]::ReadAllLines($OptionsIni)) { if ($l -match '^\s*stream_budget\s*=\s*(\S+)') { $matches[1].ToLower() } } } catch { '' })
 $gv = $Graficos | Where-Object { $_.chave -eq 'stream_budget' }
@@ -2008,6 +2019,7 @@ function Update-Graficos {
         foreach ($g in @($Graficos) + @($GrafExtras)) {
             $v = (Get-Grafico $g.chave $g.arq).ToLower()
             if (($g.extra -or $g.vazio) -and -not $v) { $v = 'default' }
+            if ($g.igual -and $g.igual.ContainsKey($v)) { $v = $g.igual[$v] }
             foreach ($r in $script:grafPilulas[$g.chave]) { $r.IsChecked = ($r.Tag.valor -eq $v) }
         }
     } finally { $script:grafCarregando = $false }
