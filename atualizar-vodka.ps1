@@ -1,4 +1,5 @@
-﻿# Atualizador do VODKA (github.com/skuza-oss/vodka) e do Whiskey (-Motor whiskey, C:\Jogos\WHISKEY) para o DGTA Launcher. Mesmo formato de status/info do
+﻿# Atualizador do VODKA (github.com/skuza-oss/vodka) e do DarlingLucia (-Motor darling, github.com/Praisser/DarlingLucia,
+# C:\Jogos\DARLING) para o DGTA Launcher. Mesmo formato de status/info do
 # atualizar-cnf.ps1, para o painel Atualizações funcionar igual com os dois motores.
 #
 #   atualizar-vodka.ps1 -Acao Procurar|Baixar|Instalar|ApagarAntigas|InstalarNovo -Dados <dados\vodka do launcher> [-Cnf <pasta do CNF>]
@@ -16,15 +17,18 @@ param(
     [Parameter(Mandatory)][string]$Dados,
     [string]$Pasta,
     [string]$Cnf,
-    # whiskey: o Whiskey (github.com/nerofrizzy/Whiskey), feito em cima do VODKA e no mesmo formato
-    [ValidateSet('vodka', 'whiskey')][string]$Motor = 'vodka'
+    # darling: o DarlingLucia, montado no mesmo formato do VODKA (bin\larp.exe = DarlingLucia.exe renomeado).
+    # Ele so sai como instalador (NSIS): o instalador roda calado numa pasta temporaria, os arquivos sao copiados
+    # e o desinstalador dele tira os atalhos e o registro que o instalador criou.
+    [ValidateSet('vodka', 'darling')][string]$Motor = 'vodka'
 )
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$Repo = if ($Motor -eq 'whiskey') { 'nerofrizzy/Whiskey' } else { 'skuza-oss/vodka' }
-$NomeMotor = if ($Motor -eq 'whiskey') { 'Whiskey' } else { 'VODKA' }
-$ExeNome = if ($Motor -eq 'whiskey') { 'whiskey.exe' } else { 'vodka.exe' }
-if (-not $Pasta) { $Pasta = if ($Motor -eq 'whiskey') { 'C:\Jogos\WHISKEY' } else { 'C:\Jogos\VODKA' } }
+$Darling = ($Motor -eq 'darling')
+$Repo = if ($Darling) { 'Praisser/DarlingLucia' } else { 'skuza-oss/vodka' }
+$NomeMotor = if ($Darling) { 'DarlingLucia' } else { 'VODKA' }
+$ExeNome = if ($Darling) { 'DarlingLucia.exe' } else { 'vodka.exe' }
+if (-not $Pasta) { $Pasta = if ($Darling) { 'C:\Jogos\DARLING' } else { 'C:\Jogos\VODKA' } }
 $Api = "https://api.github.com/repos/$Repo"
 $Site = "https://github.com/$Repo"
 $Raiz = $PSScriptRoot
@@ -33,7 +37,8 @@ $StatusFile = Join-Path $Dados 'atualizacao-status.json'
 $InfoFile = Join-Path $Dados 'atualizacao-info.json'
 $Bin = Join-Path $Pasta 'bin'
 $PastaBackup = Join-Path $Pasta 'backup'
-$Arquivo = if ($Motor -eq 'whiskey') { 'whiskey-win64.zip' } else { 'vodka-win64.zip' }
+$Arquivo = 'vodka-win64.zip'
+$ArquivoRe = if ($Darling) { '^DarlingLucia-v[\d.]+-Setup\.exe$' } else { '^' + [regex]::Escape($Arquivo) + '$' }
 New-Item -ItemType Directory -Force $Dados, $PastaDown | Out-Null
 
 function Write-Json($obj, [string]$arq) {
@@ -59,8 +64,9 @@ function Find-Atualizacao {
     }
     if (-not $r) { throw 'o GitHub não respondeu agora (limite de consultas). Tente de novo daqui a pouco.' }
     $asset = $null
-    foreach ($a in @($r.assets)) { if ($a.name -eq $Arquivo) { $asset = $a; break } }
-    if (-not $asset) { throw "a versão $($r.tag_name) não tem o $Arquivo." }
+    foreach ($a in @($r.assets)) { if ($a.name -match $ArquivoRe) { $asset = $a; break } }
+    if (-not $asset) { throw "a versão $($r.tag_name) não tem o pacote do $NomeMotor." }
+    $Arquivo = [string]$asset.name
     $corpo = [string]$r.body
     $sha = ''
     if ($asset.digest -match '^sha256:([0-9a-fA-F]{64})$') { $sha = $matches[1].ToUpper() }
@@ -140,7 +146,32 @@ function Get-InfoCompleta($rel) {
 # Os arquivos do programa (o resto da pasta e seu: saves, cache, opcoes, controles)
 $Docs = @('README.md', 'CHANGELOG.md', 'LICENSE')
 $Nossos = @('launch.ps1', 'controles-vodka.ps1', 'xinput1_4.dll')   # do launcher, nunca substituidos
+function Expand-Pacote([string]$arq, [string]$dest) {
+    # zip (VODKA) ou instalador NSIS (DarlingLucia). Devolve a pasta com o exe.
+    if ($arq -match '\.zip$') { Expand-Archive $arq $dest -Force; return }
+    $tinha = Test-Path 'HKCU:\Software\DarlingLucia'   # ja tem o instalador oficial no PC: nao mexe no dele
+    $p = Start-Process $arq -ArgumentList "/S /D=$dest" -Wait -PassThru
+    if ($p.ExitCode -ne 0) { throw "o instalador do $NomeMotor falhou (código $($p.ExitCode))." }
+    $un = Join-Path $dest 'Uninstall.exe'
+    if (-not $tinha -and (Test-Path $un)) {
+        # copia os arquivos antes: o desinstalador apaga os dele (e tira o atalho e o registro que o instalador fez)
+        $guarda = "$dest-arquivos"
+        Copy-Item (Join-Path $dest 'bin') $guarda -Recurse -Force
+        Start-Process $un -ArgumentList "/S _?=$dest" -Wait | Out-Null
+        if (Test-Path $dest) { Remove-Item $dest -Recurse -Force -ErrorAction SilentlyContinue }
+        New-Item -ItemType Directory -Force $dest | Out-Null
+        Move-Item $guarda (Join-Path $dest 'bin')
+    }
+}
+function Copy-Componentes([string]$binDest, [string]$origem) {
+    # DarlingLucia: usa os mesmos componentes oficiais (D3D12, DLSS, Streamline, MFG, FSR) do VODKA instalado
+    foreach ($d in 'D3D12', 'dlss', 'streamline', 'mfg', 'fsr') {
+        $o = Join-Path $origem "bin\$d"; $dd = Join-Path $binDest $d
+        if ((Test-Path $o) -and -not (Test-Path $dd)) { Copy-Item $o $dd -Recurse -Force }
+    }
+}
 function Invoke-Runtimes {
+    if ($Darling) { Copy-Componentes $script:Bin $(if ($Cnf) { $Cnf } else { 'C:\Jogos\VODKA' }); return }
     # Componentes oficiais (D3D12, DLSS, Streamline, MFG-Unlocker, FSR) que a versao nova pede; o script do VODKA
     # confere cada arquivo e so baixa o que mudou.
     $script = Join-Path $script:Bin 'scripts\get-runtimes.ps1'
@@ -183,11 +214,11 @@ try {
             # 1. extrai numa pasta temporaria e confere
             Set-Status 'rodando' 'Extraindo...' 10
             $tmp = Join-Path $Pasta ('_tmp_' + [guid]::NewGuid().ToString('N').Substring(0, 8))
-            Expand-Archive $zip $tmp -Force
+            Expand-Pacote $zip $tmp
             $exe = Get-ChildItem $tmp -Recurse -File -Filter $ExeNome | Select-Object -First 1
-            if (-not $exe) { Remove-Item $tmp -Recurse -Force; throw "o zip não tem o $ExeNome." }
+            if (-not $exe) { Remove-Item $tmp -Recurse -Force; throw "o pacote não tem o $ExeNome." }
             $src = $exe.DirectoryName
-            if (-not (Test-Path (Join-Path $src 'shader-replace'))) { Remove-Item $tmp -Recurse -Force; throw 'o zip não tem a pasta shader-replace.' }
+            if (-not $Darling -and -not (Test-Path (Join-Path $src 'shader-replace'))) { Remove-Item $tmp -Recurse -Force; throw 'o zip não tem a pasta shader-replace.' }
 
             # 2. guarda a versao atual (so os arquivos do programa)
             Set-Status 'rodando' "Guardando a versão atual ($velha) como backup..." 30
@@ -232,9 +263,9 @@ try {
             if ((Test-Path $Pasta) -and @(Get-ChildItem $Pasta -Force).Count) { throw "a pasta $Pasta já existe e não está vazia. Renomeie ou apague ela antes." }
             $base = Join-Path $Raiz 'vodka-base'
             foreach ($n in 'launch.ps1', 'controles-vodka.ps1', 'options.ini') { if (-not (Test-Path (Join-Path $base $n))) { throw "falta o arquivo vodka-base\$n do launcher. Atualize o launcher." } }
-            if (-not $Cnf -or -not (Test-Path (Join-Path $Cnf 'game-dir.txt'))) { throw "instale e abra o CNF primeiro: o $NomeMotor usa a mesma pasta do jogo que ele." }
+            if (-not $Cnf -or -not (Test-Path (Join-Path $Cnf 'game-dir.txt'))) { throw "instale o VODKA primeiro: o $NomeMotor usa a mesma pasta do jogo que ele." }
             $gameDir = (Get-Content (Join-Path $Cnf 'game-dir.txt') -TotalCount 1).Trim()
-            if (-not $gameDir -or -not (Test-Path $gameDir)) { throw "a pasta do jogo que o CNF usa ($gameDir) não foi encontrada." }
+            if (-not $gameDir -or -not (Test-Path $gameDir)) { throw "a pasta do jogo ($gameDir) não foi encontrada." }
 
             # 1. baixa a versao mais nova (ou usa a que ja esta baixada e conferida)
             Set-Status 'rodando' "Procurando a versão mais nova do $NomeMotor..." 0
@@ -252,11 +283,11 @@ try {
             New-Item -ItemType Directory -Force (Join-Path $stage 'bin') | Out-Null
             Set-Status 'rodando' 'Extraindo...' 40
             $tmp = Join-Path $stage '_tmp_'
-            Expand-Archive $zip $tmp -Force
+            Expand-Pacote $zip $tmp
             $exe = Get-ChildItem $tmp -Recurse -File -Filter $ExeNome | Select-Object -First 1
-            if (-not $exe) { throw "o zip não tem o $ExeNome." }
+            if (-not $exe) { throw "o pacote não tem o $ExeNome." }
             $src = $exe.DirectoryName
-            if (-not (Test-Path (Join-Path $src 'shader-replace'))) { throw 'o zip não tem a pasta shader-replace.' }
+            if (-not $Darling -and -not (Test-Path (Join-Path $src 'shader-replace'))) { throw 'o zip não tem a pasta shader-replace.' }
             foreach ($item in Get-ChildItem $src) {
                 if ($item.Name -in $Docs) { Copy-Item $item.FullName $stage -Force; continue }
                 $nome = if ($item.Name -eq $ExeNome) { 'larp.exe' } else { $item.Name }
@@ -272,7 +303,7 @@ try {
             foreach ($n in 'game-dir.txt', 'controle-f7.ps1', 'atalhos-controle.ini', 'controls.ini', 'controls.example.ini') {
                 $p = Join-Path $Cnf $n; if (Test-Path $p) { Copy-Item $p $stage -Force }
             }
-            # origem no formato do VODKA (o Whiskey copia do VODKA): leva tambem as opcoes e o mapa do teclado
+            # origem no formato do VODKA (o DarlingLucia copia do VODKA): leva tambem as opcoes e o mapa do teclado
             foreach ($n in 'options.ini', 'bindings.ini') { $p = Join-Path $Cnf $n; if (Test-Path $p) { Copy-Item $p $stage -Force } }
             $dadosCnf = Join-Path $Cnf 'data'
             if (Test-Path $dadosCnf) { Copy-Item $dadosCnf (Join-Path $stage 'data') -Recurse -Force } else { New-Item -ItemType Directory (Join-Path $stage 'data') | Out-Null }
