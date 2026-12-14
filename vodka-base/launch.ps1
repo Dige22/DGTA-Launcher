@@ -13,7 +13,7 @@ $title = Join-Path $gameDir 'game_scarlett_master.exe'
 if (-not (Test-Path $title)) { throw "jogo nao encontrado em ${title}" }
 
 $ini = Join-Path $here 'options.ini'
-$opt = @{ frame_rate = '30'; stream_budget = 'default' }
+$opt = @{ frame_rate = '30'; stream_budget = 'default'; weather_fix = '0' }
 if (Test-Path $ini) {
     foreach ($line in Get-Content $ini) {
         $t = ($line -replace '[;#].*$', '').Trim()
@@ -24,6 +24,7 @@ if (Test-Path $ini) {
     }
 }
 if ($opt['frame_rate'] -notin '30', '40', '60') { $opt['frame_rate'] = '30' }
+if ($opt['weather_fix'] -notin '0', '1') { $opt['weather_fix'] = '0' }
 if ($opt['stream_budget'] -notmatch '^(default|[1-9][0-9]{0,6})$') { $opt['stream_budget'] = 'default' }
 
 Get-ChildItem env:LARP_* | ForEach-Object { Remove-Item "env:$($_.Name)" }
@@ -35,6 +36,8 @@ $env:LARP_FSR_PATH = Join-Path $bin 'fsr'
 $env:LARP_STREAMLINE_DIR = Join-Path $bin 'streamline'
 $env:LARP_MFG_UNLOCKER = Join-Path $bin 'mfg\MFGUnlocker.dll'
 $env:LARP_PROMPTS = 'auto'
+# Correcao do clima (chuva e estacoes que ficam presas nesta versao do jogo), experimental: botao no painel Graficos do launcher
+if ($opt['weather_fix'] -eq '1') { $env:LARP_WEATHER_FIX = '1' }
 $env:LARP_MEM_LOG = '1'   # escreve no log a memoria da placa (o diagnostico do launcher usa)
 # Controles escolhidos no DGTA Launcher: modo de entrada (so controle -> sem teclado e mouse) e mapa do teclado.
 # Se der qualquer erro aqui, o jogo abre mesmo assim com o que o VODKA ja tinha.
@@ -54,7 +57,7 @@ $args_ += '--'
 if (-not $Intro) { $args_ += '-skipToIIS' }
 Write-Host "VODKA $((Get-Content (Join-Path $here 'VERSAO.txt') -TotalCount 1)) - github.com/skuza-oss/vodka"
 Write-Host "game: $title, as an Xbox Series $(if ($SeriesS) { 'S' } else { 'X' })"
-Write-Host "options.ini: $($opt['frame_rate']) frames a second, stream budget $($opt['stream_budget'])"
+Write-Host "options.ini: $($opt['frame_rate']) frames a second, stream budget $($opt['stream_budget']), weather fix $($opt['weather_fix'])"
 $p = Start-Process -FilePath (Join-Path $bin 'larp.exe') -ArgumentList $args_ -NoNewWindow -PassThru `
     -RedirectStandardOutput $log -RedirectStandardError "$log.err"
 $null = $p.Handle

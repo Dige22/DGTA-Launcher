@@ -1610,6 +1610,8 @@ $ui.BtnJogar.Add_Click({
     try { [void](Repair-TeclaMira) } catch {}
     # VODKA: o tradutor de teclas (controles-vodka.ps1) so ia para a pasta do jogo ao instalar o VODKA; leva a versao do launcher
     if ($TipoVodka) { try { $cvNovo = Join-Path $Raiz 'vodka-base\controles-vodka.ps1'; $cvJogo = Join-Path $JogoDir 'bin\controles-vodka.ps1'; if ((Test-Path $cvNovo) -and (Test-Path (Split-Path $cvJogo)) -and -not ((Test-Path $cvJogo) -and (Get-FileHash $cvNovo).Hash -eq (Get-FileHash $cvJogo).Hash)) { Copy-Item $cvNovo $cvJogo -Force } } catch {} }
+    # Tambem o launch.ps1 (abre o jogo: frame gen, correcao do clima...) e o ajudante do controle: leva a versao do launcher
+    if ($TipoVodka) { foreach ($par in @(@('vodka-base\launch.ps1', 'bin\launch.ps1'), @('para-a-pasta-do-CNF\controle-f7.ps1', 'controle-f7.ps1'))) { try { $novo = Join-Path $Raiz $par[0]; $noJogo = Join-Path $JogoDir $par[1]; if ((Test-Path $novo) -and (Test-Path (Split-Path $noJogo)) -and -not ((Test-Path $noJogo) -and (Get-FileHash $novo).Hash -eq (Get-FileHash $noJogo).Hash)) { Copy-Item $novo $noJogo -Force } } catch {} } }
     # o vigia da partida anterior ainda pode estar guardando ela (jogo fechado pelo controle): so cabe um por vez
     for ($i = 0; $i -lt 400 -and (Get-Process vigia -ErrorAction SilentlyContinue); $i++) {
         if ($i -eq 0) { $ui.OverlayTxt.Text = 'Guardando a partida anterior...'; Update-Tela }
@@ -1696,6 +1698,8 @@ $Graficos = @(
         op = [ordered]@{ 'off' = 'Desligado'; 'on' = 'Ligado' } }
     @{ chave = 'frame_rate'; arq = 'o'; nome = 'Limite de FPS'; dica = 'O máximo que o jogo tenta alcançar (30 é o do próprio jogo).'
         op = [ordered]@{ '30' = '30'; '40' = '40'; '60' = '60' } }
+    @{ chave = 'weather_fix'; arq = 'o'; vazio = '0'; nome = 'Correção do clima'; dica = 'Experimental. Nesta versão do jogo o clima fica preso e quase não chove; isto faz o tempo e as estações andarem de novo. Pode mostrar gotas no carro em dia de sol. Vale quando o jogo abrir de novo.'
+        op = [ordered]@{ '0' = 'Desligada'; '1' = 'Ligada' } }
     @{ chave = 'stream_budget'; arq = 'o'; nome = 'Memória da placa (VRAM)'; dica = 'Quanto dos 6 GB da placa o jogo usa para texturas e cenário. Menos = menos travadas longas e crash; baixo demais, as texturas demoram a carregar ou piscam. 3,3 GB foi o que ficou melhor.'
         op = [ordered]@{ '2500' = '2,5 GB'; '3000' = '3 GB'; '3300' = '3,3 GB'; '3600' = '3,6 GB'; 'default' = 'Do jogo (~4 GB)' } }
 )
