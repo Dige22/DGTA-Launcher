@@ -1887,7 +1887,7 @@ $linhaSh = New-Object Windows.Controls.DockPanel; $linhaSh.Margin = '0,0,0,14'
 $esqSh = New-Object Windows.Controls.StackPanel; $esqSh.Width = 290; $esqSh.Margin = '0,0,16,0'
 $tSh1 = New-Object Windows.Controls.TextBlock; $tSh1.Text = 'Memória de shaders da NVIDIA'; $tSh1.FontSize = 14; $tSh1.FontWeight = 'SemiBold'
 $tSh2 = New-Object Windows.Controls.TextBlock; $tSh2.FontSize = 11.5; $tSh2.Foreground = New-Brush '#A99BBE'; $tSh2.TextWrapping = 'Wrap'; $tSh2.Margin = '0,2,0,0'
-$tSh2.Text = 'No padrão do driver (512 MB) o jogo pode fechar sozinho no meio da partida. Subir para 2048 MB resolve. Vale para o CNF e o VODKA e não precisa clicar em Salvar.'
+$tSh2.Text = 'No padrão do driver (512 MB) o jogo pode fechar sozinho no meio da partida. Subir resolve. Aqui mostra o motor em uso; o botão ajusta todos os motores de uma vez e não precisa clicar em Salvar.'
 [void]$esqSh.Children.Add($tSh1); [void]$esqSh.Children.Add($tSh2)
 [Windows.Controls.DockPanel]::SetDock($esqSh, 'Left')
 $dirSh = New-Object Windows.Controls.StackPanel; $dirSh.VerticalAlignment = 'Center'
@@ -1898,16 +1898,41 @@ $ui.BtnShAjustar.Content = 'Corrigir (pede administrador)'
 [void]$linhaSh.Children.Add($esqSh); [void]$linhaSh.Children.Add($dirSh)
 [void]$ui.ListaGraficos.Children.Add($linhaSh)
 function Get-LarpComPerfil {
-    # o larp.exe do CNF tem o "nv-profile" (o do VODKA nao); procura o CNF instalado
+    # o larp.exe do CNF tem o "nv-profile" (le e grava com --mb); procura o CNF instalado
     $c = @(Join-Path $CnfDir 'bin\larp.exe') + @(Get-ChildItem 'C:\Jogos' -Directory -Filter 'CNF-Larp-v*' -ErrorAction SilentlyContinue | Sort-Object Name -Descending | ForEach-Object { Join-Path $_.FullName 'bin\larp.exe' })
     foreach ($p in $c) { if (Test-Path $p) { return $p } }
     return ''
+}
+# O perfil da NVIDIA vale por programa: VODKA e Whiskey tem o "nvprofile" deles (sem --mb; sem administrador so confere).
+function Get-ExesPerfilMotores {
+    $l = @()
+    foreach ($m in 'vodka', 'whiskey') { $e = Join-Path (Get-DirMotor $m) 'bin\larp.exe'; if (Test-Path $e) { $l += @{ motor = $m; exe = $e } } }
+    $l
+}
+function Get-HeapMotorVodka([string]$exe) {
+    # 0 = nao ajustado; >0 = ajustado (0xC0000000 = 3072 MB pela leitura do CNF); -1 = nao deu para conferir
+    try {
+        $o = Join-Path $env:TEMP 'dgta-nvprofile.txt'
+        $p = Start-Process $exe -ArgumentList 'nvprofile' -NoNewWindow -Wait -PassThru -RedirectStandardOutput $o -RedirectStandardError "$o.err"
+        $txt = (Get-Content $o, "$o.err" -Raw -ErrorAction SilentlyContinue) -join ' '
+        if ($p.ExitCode -eq 0 -and $txt -match 'is set') { if ($txt -match '0x001abc0f = 0x([0-9a-fA-F]+)' -and $matches[1] -ne 'c0000000') { return 2048 }; return 3072 }
+        if ($p.ExitCode -eq 2) { return 0 }
+        if ($p.ExitCode -eq 3) { return -2 }   # nada a fazer (sem NVIDIA)
+    } catch {}
+    -1
 }
 function Get-ShaderHeap {
     # @{ nvidia; mb (0 = padrao 512); erro }
     $r = @{ nvidia = $false; mb = -1; erro = '' }
     try { $r.nvidia = [bool](@(Get-CimInstance Win32_VideoController | Where-Object { $_.Name -match 'NVIDIA' }).Count) } catch {}
     if (-not $r.nvidia) { return $r }
+    if ($TipoVodka) {
+        # VODKA/Whiskey: confere o perfil do proprio larp.exe do motor em uso
+        $mb = Get-HeapMotorVodka (Join-Path $JogoDir 'bin\larp.exe')
+        if ($mb -ge 0) { $r.mb = $mb; return $r }
+        if ($mb -eq -2) { $r.nvidia = $false; return $r }
+        $r.erro = 'sem dado'; return $r
+    }
     $exe = Get-LarpComPerfil
     if ($exe) {
         try {
@@ -1917,7 +1942,7 @@ function Get-ShaderHeap {
         } catch {}
     }
     # sem o CNF: o que o ultimo log disser
-    foreach ($d in @($JogoDir, $VodkaDir, $WhiskeyDir, $CnfDir)) {
+    foreach ($d in @($CnfDir)) {
         $log = Join-Path $d 'logs\play.log'
         if (-not (Test-Path $log)) { continue }
         try {
@@ -1938,7 +1963,7 @@ function Update-ShaderHeap {
     elseif ($h.mb -eq 0) { $ui.TxtShEstado.Text = 'Não ajustado: 512 MB, o padrão do driver (pode fazer o jogo fechar).'; $ui.TxtShEstado.Foreground = New-Brush '#FF6B6B' }
     else { $ui.TxtShEstado.Text = 'Não deu para conferir (jogue uma vez e abra aqui de novo).'; $ui.TxtShEstado.Foreground = New-Brush '#FFB86B' }
     if ($h.nvidia -and $h.mb -ge 1024 -and $h.mb -lt 2048) { $ui.BtnShAjustar.Content = 'Subir para 2048 MB (pede administrador)' } else { $ui.BtnShAjustar.Content = 'Corrigir (pede administrador)' }
-    $ui.BtnShAjustar.Visibility = $(if ($mostrar -and (Get-LarpComPerfil)) { 'Visible' } else { 'Collapsed' })
+    $ui.BtnShAjustar.Visibility = $(if ($mostrar -and ((Get-LarpComPerfil) -or @(Get-ExesPerfilMotores).Count)) { 'Visible' } else { 'Collapsed' })
     return $h
 }
 $script:shProc = $null
@@ -1949,18 +1974,24 @@ $script:shTimer.Add_Tick({
         $h = Update-ShaderHeap
         if ($h.mb -ge 2048) {
             $ui.Aviso.Visibility = 'Collapsed'
-            $msg = $(if (Get-Process larp -ErrorAction SilentlyContinue) { 'Corrigido: 2048 MB. O jogo está aberto: vale quando abrir de novo.' } else { 'Corrigido: 2048 MB. Vale na próxima vez que o jogo abrir.' })
+            $msg = "Corrigido: $($h.mb) MB. " + $(if (Get-Process larp -ErrorAction SilentlyContinue) { 'O jogo está aberto: vale quando abrir de novo.' } else { 'Vale na próxima vez que o jogo abrir.' })
             Show-GrafSalvo $msg
         }
     }
 })
 function Start-CorrigirShaderHeap {
-    $exe = Get-LarpComPerfil
-    if (-not $exe) { [void][Windows.MessageBox]::Show($janela, 'Precisa do CNF instalado para corrigir isso.', 'Memória de shaders', 'OK', 'Warning'); return }
-    $txt = "Subir a memória de shaders da NVIDIA para 2048 MB?`n`nIsso evita o jogo fechar sozinho (erro de placa ""removida""). O Windows vai pedir permissão de administrador uma vez. Não mexe nos seus saves nem nas configurações do jogo e dá para desfazer."
+    # Um pedido de administrador so, para todos os motores instalados (o perfil da NVIDIA vale por programa)
+    $exe = Get-LarpComPerfil; $outros = @(Get-ExesPerfilMotores)
+    if (-not $exe -and -not $outros.Count) { [void][Windows.MessageBox]::Show($janela, 'Nenhum motor instalado para corrigir isso.', 'Memória de shaders', 'OK', 'Warning'); return }
+    $txt = "Ajustar a memória de shaders da NVIDIA em todos os motores instalados?`n`nIsso evita o jogo fechar sozinho (erro de placa ""removida""). O Windows vai pedir permissão de administrador uma vez. Não mexe nos seus saves nem nas configurações do jogo."
     if ([Windows.MessageBox]::Show($janela, $txt, 'Memória de shaders', 'YesNo', 'Question') -ne 'Yes') { return }
     try {
-        $script:shProc = Start-Process $exe -Verb RunAs -PassThru -WindowStyle Hidden -ArgumentList 'nv-profile --mb 2048'
+        $cmd = Join-Path $env:TEMP 'dgta-memoria-shaders.cmd'
+        $linhas = @('@echo off')
+        if ($exe) { $linhas += "`"$exe`" nv-profile --mb 2048" }
+        foreach ($o in $outros) { $linhas += "`"$($o.exe)`" nvprofile" }
+        Set-Content $cmd $linhas -Encoding Default
+        $script:shProc = Start-Process cmd.exe -Verb RunAs -PassThru -WindowStyle Hidden -ArgumentList "/c `"$cmd`""
         $ui.BtnShAjustar.IsEnabled = $false; $ui.TxtShEstado.Text = 'Ajustando...'; $script:shTimer.Start()
     } catch { $ui.TxtShEstado.Text = 'Cancelado (sem permissão de administrador).'; $ui.TxtShEstado.Foreground = New-Brush '#FFB86B' }
 }
