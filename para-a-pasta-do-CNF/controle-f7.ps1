@@ -94,6 +94,8 @@ public static class PadF7 {
 
 # Acoes possiveis do D-pad -> tecla virtual (0 = Alt+Enter)
 $teclas = @{ 'F7' = 0x76; 'F8' = 0x77; 'F9' = 0x78; 'F10' = 0x79; 'ALT+ENTER' = 0x00; 'ESC' = 0x1B; 'PRINT' = 0x2C }
+# O painel de desempenho (FPS) e F9 no VODKA e F3 no DarlingLucia (C:\Jogos\DARLING): a acao F9 manda a tecla certa
+if ((Split-Path $PSScriptRoot -Leaf) -eq 'DARLING') { $teclas['F9'] = 0x72 }
 
 # Configuracao
 $cfg = @{ cima = 'F10'; baixo = 'F7'; esquerda = 'ALT+ENTER'; direita = 'NADA'; toques = 3; janela_ms = 900

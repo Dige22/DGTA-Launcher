@@ -305,6 +305,8 @@ try {
             }
             # origem no formato do VODKA (o DarlingLucia copia do VODKA): leva tambem as opcoes e o mapa do teclado
             foreach ($n in 'options.ini', 'bindings.ini') { $p = Join-Path $Cnf $n; if (Test-Path $p) { Copy-Item $p $stage -Force } }
+            # o ajudante do controle mais novo vem do launcher (no DarlingLucia o painel de FPS e F3)
+            $f7 = Join-Path $Raiz 'para-a-pasta-do-CNF\controle-f7.ps1'; if (Test-Path $f7) { Copy-Item $f7 $stage -Force }
             $dadosCnf = Join-Path $Cnf 'data'
             if (Test-Path $dadosCnf) { Copy-Item $dadosCnf (Join-Path $stage 'data') -Recurse -Force } else { New-Item -ItemType Directory (Join-Path $stage 'data') | Out-Null }
             foreach ($n in 'cache', 'logs') { New-Item -ItemType Directory -Force (Join-Path $stage $n) | Out-Null }

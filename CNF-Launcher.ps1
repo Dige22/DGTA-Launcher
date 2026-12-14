@@ -97,8 +97,8 @@ $EntradasDica = @{
     'mnk'  = 'Só teclado e mouse.'
 }
 $AcoesPad = [ordered]@{
-    'NADA' = 'Nada'; 'F7' = 'Primeira pessoa (F7)'; 'F10' = 'Menu do CNF (F10)'; 'ALT+ENTER' = 'Tela cheia / janela (Alt+Enter)'
-    'F9' = 'Painel de desempenho (F9)'; 'F8' = 'Câmera do veículo (F8)'; 'ESC' = 'Esc'; 'PRINT' = 'Captura de tela (Print Screen)'
+    'NADA' = 'Nada'; 'F7' = 'Primeira pessoa (F7)'; 'F10' = 'Menu do jogo (F10)'; 'ALT+ENTER' = 'Tela cheia / janela (Alt+Enter)'
+    'F9' = 'Painel de FPS (F9 no VODKA, F3 no DarlingLucia)'; 'F8' = 'Câmera do veículo (F8)'; 'ESC' = 'Esc'; 'PRINT' = 'Captura de tela (Print Screen)'
 }
 $Direcoes = [ordered]@{ 'cima' = 'D-pad cima'; 'baixo' = 'D-pad baixo'; 'esquerda' = 'D-pad esquerda'; 'direita' = 'D-pad direita' }
 $AcoesTeclado = [ordered]@{
