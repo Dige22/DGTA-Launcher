@@ -20,15 +20,18 @@ param(
     # darling: o DarlingLucia, montado no mesmo formato do VODKA (bin\larp.exe = DarlingLucia.exe renomeado).
     # Ele so sai como instalador (NSIS): o instalador roda calado numa pasta temporaria, os arquivos sao copiados
     # e o desinstalador dele tira os atalhos e o registro que o instalador criou.
-    [ValidateSet('vodka', 'darling')][string]$Motor = 'vodka'
+    # dgelo: o VODKA 0.7.3 compilado por nos com a correcao de memoria da placa. So tem InstalarNovo: o pacote (nas Releases do
+    # launcher) traz o programa; os componentes, a cache de shaders, os saves e os controles vem do VODKA instalado.
+    [ValidateSet('vodka', 'darling', 'dgelo')][string]$Motor = 'vodka'
 )
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$Darling = ($Motor -eq 'darling')
-$Repo = if ($Darling) { 'Praisser/DarlingLucia' } else { 'skuza-oss/vodka' }
-$NomeMotor = if ($Darling) { 'DarlingLucia' } else { 'VODKA' }
-$ExeNome = if ($Darling) { 'DarlingLucia.exe' } else { 'vodka.exe' }
-if (-not $Pasta) { $Pasta = if ($Darling) { 'C:\Jogos\DARLING' } else { 'C:\Jogos\VODKA' } }
+$Darling = ($Motor -eq 'darling'); $Dgelo = ($Motor -eq 'dgelo')
+if ($Dgelo -and $Acao -ne 'InstalarNovo') { throw 'o DGelo nao atualiza por aqui.' }
+$Repo = if ($Darling) { 'Praisser/DarlingLucia' } elseif ($Dgelo) { 'Dige22/DGTA-Launcher' } else { 'skuza-oss/vodka' }
+$NomeMotor = if ($Darling) { 'DarlingLucia' } elseif ($Dgelo) { 'DGelo' } else { 'VODKA' }
+$ExeNome = if ($Darling) { 'DarlingLucia.exe' } elseif ($Dgelo) { 'dgelo.exe' } else { 'vodka.exe' }
+if (-not $Pasta) { $Pasta = if ($Darling) { 'C:\Jogos\DARLING' } elseif ($Dgelo) { 'C:\Jogos\DGELO' } else { 'C:\Jogos\VODKA' } }
 $Api = "https://api.github.com/repos/$Repo"
 $Site = "https://github.com/$Repo"
 $Raiz = $PSScriptRoot
@@ -38,7 +41,7 @@ $InfoFile = Join-Path $Dados 'atualizacao-info.json'
 $Bin = Join-Path $Pasta 'bin'
 $PastaBackup = Join-Path $Pasta 'backup'
 $Arquivo = 'vodka-win64.zip'
-$ArquivoRe = if ($Darling) { '^DarlingLucia-v[\d.]+-Setup\.exe$' } else { '^' + [regex]::Escape($Arquivo) + '$' }
+$ArquivoRe = if ($Darling) { '^DarlingLucia-v[\d.]+-Setup\.exe$' } elseif ($Dgelo) { '^DGelo-v[\d.]+-win64\.zip$' } else { '^' + [regex]::Escape($Arquivo) + '$' }
 New-Item -ItemType Directory -Force $Dados, $PastaDown | Out-Null
 
 function Write-Json($obj, [string]$arq) {
@@ -61,6 +64,11 @@ function Find-Atualizacao {
     if (-not $r) {
         # API no limite (60 consultas/hora): tenta pelo gh, se ele estiver no PC
         try { $j = & gh api "repos/$Repo/releases/latest" 2>$null; if ($LASTEXITCODE -eq 0 -and $j) { $r = ($j -join "`n") | ConvertFrom-Json } } catch {}
+    }
+    if ($Dgelo) {
+        # as Releases do launcher: vale a mais nova com a tag dgelo-...
+        $r = $null
+        try { $todas = Invoke-RestMethod "$Api/releases?per_page=30" -Headers $h -UseBasicParsing -TimeoutSec 30; $r = @($todas | Where-Object { $_.tag_name -like 'dgelo-*' -and -not $_.draft })[0] } catch {}
     }
     if (-not $r) { throw 'o GitHub não respondeu agora (limite de consultas). Tente de novo daqui a pouco.' }
     $asset = $null
@@ -170,7 +178,41 @@ function Copy-Componentes([string]$binDest, [string]$origem) {
         if ((Test-Path $o) -and -not (Test-Path $dd)) { Copy-Item $o $dd -Recurse -Force }
     }
 }
+function Copy-DoVodka([string]$stage, [string]$origem) {
+    # DGelo: e o mesmo VODKA 0.7.3 por dentro, entao usa os componentes e a cache de shaders ja prontos do VODKA deste PC.
+    foreach ($d in 'D3D12', 'dlss', 'streamline', 'mfg', 'fsr', 'dlss-nr-compat', 'licenses', 'scripts') {
+        $o = Join-Path $origem "bin\$d"; if (Test-Path $o) { Copy-Item $o (Join-Path $stage "bin\$d") -Recurse -Force }
+    }
+    Get-ChildItem (Join-Path $origem 'bin') -File -Filter 'RTX40MFG-UI*.ini' | Copy-Item -Destination (Join-Path $stage 'bin') -Force
+    $cv = Join-Path $origem 'cache'; $cd = Join-Path $stage 'cache'
+    if (-not (Test-Path $cv)) { return }
+    # shaders e blobs: o motor so troca esses arquivos inteiros (grava outro e renomeia), entao podem ser o mesmo arquivo no
+    # disco (hard link) sem um motor mexer no do outro, e sem gastar espaco. Os outros sao escritos no lugar: copia.
+    # dstorage (pode ter muitos GB) o jogo refaz sozinho.
+    Add-Type -TypeDefinition @"
+using System; using System.IO; using System.Runtime.InteropServices;
+public static class LigaCache {
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool CreateHardLinkW(string novo, string velho, IntPtr s);
+    public static int Pasta(string de, string para) {
+        int n = 0; Directory.CreateDirectory(para);
+        foreach (string f in Directory.EnumerateFiles(de)) {
+            string d = Path.Combine(para, Path.GetFileName(f));
+            if (f.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)) continue;
+            if (!CreateHardLinkW(d, f, IntPtr.Zero)) File.Copy(f, d, true);
+            n++;
+        }
+        foreach (string s in Directory.EnumerateDirectories(de)) n += Pasta(s, Path.Combine(para, Path.GetFileName(s)));
+        return n;
+    }
+}
+"@
+    New-Item -ItemType Directory -Force (Join-Path $cd 'pipelines') | Out-Null
+    foreach ($d in 'shaders', 'pipelines\blobs') { $o = Join-Path $cv $d; if (Test-Path $o) { [void][LigaCache]::Pasta($o, (Join-Path $cd $d)) } }
+    Get-ChildItem (Join-Path $cv 'pipelines') -File -ErrorAction SilentlyContinue | Copy-Item -Destination (Join-Path $cd 'pipelines') -Force
+    $im = Join-Path $cv 'images'; if (Test-Path $im) { Copy-Item $im (Join-Path $cd 'images') -Recurse -Force }
+}
 function Invoke-Runtimes {
+    if ($Dgelo) { return }   # ja vieram do VODKA (Copy-DoVodka)
     if ($Darling) { Copy-Componentes $script:Bin $(if ($Cnf) { $Cnf } else { 'C:\Jogos\VODKA' }); return }
     # Componentes oficiais (D3D12, DLSS, Streamline, MFG-Unlocker, FSR) que a versao nova pede; o script do VODKA
     # confere cada arquivo e so baixa o que mudou.
@@ -268,9 +310,14 @@ try {
             $gameDir = (Get-Content (Join-Path $Cnf 'game-dir.txt') -TotalCount 1).Trim()
             if (-not $gameDir -or -not (Test-Path $gameDir)) { throw "a pasta do jogo ($gameDir) não foi encontrada." }
 
+            if ($Dgelo) {
+                $vv = $null; try { $vv = Get-Versao ((Get-Content (Join-Path $Cnf 'VERSAO.txt') -TotalCount 1).Trim()) } catch {}
+                if (-not $vv -or $vv -lt [version]'0.7.3') { throw 'o DGelo precisa do VODKA 0.7.3 ou mais novo, para usar os shaders dele. Atualize o VODKA em Atualizações, abra o jogo uma vez e tente de novo.' }
+            }
+
             # 1. baixa a versao mais nova (ou usa a que ja esta baixada e conferida)
             Set-Status 'rodando' "Procurando a versão mais nova do $NomeMotor..." 0
-            $rel = Get-RelSalvo
+            $rel = $(if ($Dgelo) { $null } else { Get-RelSalvo })
             if (-not $rel) { $rel = Find-Atualizacao }
             $zip = Join-Path $PastaDown $rel.arquivo
             $ok = Join-Path $PastaDown ($rel.arquivo + '.ok')
@@ -290,7 +337,7 @@ try {
             $src = $exe.DirectoryName
             if (-not $Darling -and -not (Test-Path (Join-Path $src 'shader-replace'))) { throw 'o zip não tem a pasta shader-replace.' }
             foreach ($item in Get-ChildItem $src) {
-                if ($item.Name -in $Docs) { Copy-Item $item.FullName $stage -Force; continue }
+                if ($item.Name -in $Docs + 'VERSAO.txt') { Copy-Item $item.FullName $stage -Force; continue }
                 $nome = if ($item.Name -eq $ExeNome) { 'larp.exe' } else { $item.Name }
                 Copy-Item $item.FullName (Join-Path $stage "bin\$nome") -Recurse -Force
             }
@@ -313,13 +360,15 @@ try {
             foreach ($n in 'cache', 'logs') { New-Item -ItemType Directory -Force (Join-Path $stage $n) | Out-Null }
 
             # 4. componentes (DLSS, Direct3D 12, frame gen)
-            Set-Status 'rodando' 'Baixando os componentes (DLSS, Direct3D 12, frame gen)...' 70
+            if ($Dgelo) { Set-Status 'rodando' 'Aproveitando os componentes e os shaders do VODKA (pode levar alguns minutos)...' 70; Copy-DoVodka $stage $Cnf }
+            else { Set-Status 'rodando' 'Baixando os componentes (DLSS, Direct3D 12, frame gen)...' 70 }
             $script:Bin = Join-Path $stage 'bin'
             Invoke-Runtimes
             foreach ($f in 'D3D12\D3D12Core.dll', 'dlss\nvngx_dlss.dll', 'streamline\sl.interposer.dll', 'mfg\MFGUnlocker.dll') {
                 if (-not (Test-Path (Join-Path $script:Bin $f))) { throw "faltou o componente $f." }
             }
-            Set-Content (Join-Path $stage 'VERSAO.txt') $rel.tag -Encoding ASCII
+            # (o do DGelo vem no pacote: "v1.0 (VODKA 0.7.3)")
+            if (-not $Dgelo) { Set-Content (Join-Path $stage 'VERSAO.txt') $rel.tag -Encoding ASCII }
 
             # 5. pronto: a pasta temporaria vira a pasta do VODKA
             Set-Status 'rodando' 'Finalizando...' 95
@@ -337,8 +386,8 @@ try {
             # (se ja veio um bindings.ini da origem, ele fica: pode ter ajustes feitos a mao)
             if (-not (Test-Path (Join-Path $Pasta 'bindings.ini'))) { try { & (Join-Path $Pasta 'bin\controles-vodka.ps1') -Pasta $Pasta -Forcar *>&1 | Out-Null } catch {} }
             Remove-Item $zip, "$zip.ok" -Force -ErrorAction SilentlyContinue
-            try { Write-Json (Get-InfoCompleta $rel) $InfoFile } catch {}
-            Set-Status 'ok' "$NomeMotor $($rel.tag) instalado! Ele usa a mesma pasta do jogo e já tem os seus saves, gráficos e controles." 100
+            if (-not $Dgelo) { try { Write-Json (Get-InfoCompleta $rel) $InfoFile } catch {} }
+            Set-Status 'ok' "$NomeMotor $($rel.tag -replace '^dgelo-') instalado! Ele usa a mesma pasta do jogo e já tem os seus saves, gráficos e controles." 100
         }
 
         'ApagarAntigas' {

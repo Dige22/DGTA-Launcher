@@ -36,7 +36,7 @@ try {
 $VodkaDir   = 'C:\Jogos\VODKA'
 $DarlingDir = 'C:\Jogos\DARLING'
 # DGelo: VODKA compilado por nos com a correcao de memoria da placa (skuza-oss/vodka, proposta 2155). So aparece se a pasta
-# existir. Nao atualiza sozinho: uma versao nova precisa ser compilada de novo (codigo em C:\Jogos\DGELO-codigo).
+# existir (botao "Instalar DGelo" para quem tem o VODKA 0.7.3). Nao atualiza sozinho: uma versao nova precisa ser compilada de novo (codigo em C:\Jogos\DGELO-codigo).
 $DgeloDir   = 'C:\Jogos\DGELO'
 $NomesMotor = @{ cnf = 'CNF'; vodka = 'VODKA'; darling = 'DARLINGLUCIA'; dgelo = 'DGELO'; whiskey = 'WHISKEY' }   # cnf/whiskey: so para o historico antigo
 $MotorFile = Join-Path $DadosRaiz 'motor.txt'
@@ -439,6 +439,7 @@ function Format-Quando([datetime]$d) {
             <RadioButton x:Name="MotorDarling" Style="{StaticResource Pilula}" GroupName="motor" Content="DARLINGLUCIA" ToolTip="DarlingLucia (github.com/Praisser/DarlingLucia): feito a partir do larp e do VODKA, com ajustes de desempenho."/>
             <RadioButton x:Name="MotorDgelo" Style="{StaticResource Pilula}" GroupName="motor" Content="DGELO" Visibility="Collapsed" ToolTip="DGelo: o VODKA com uma correção que reaproveita a memória da placa em vez de só acumular. Experimental."/>
             <Button x:Name="BtnInstalarVodka" Style="{StaticResource Link}" Content="Instalar VODKA" VerticalAlignment="Center" Margin="2,0,0,6" Visibility="Collapsed" ToolTip="Baixa o VODKA e deixa pronto, com a pasta do jogo, os controles e os saves do CNF"/>
+            <Button x:Name="BtnInstalarDgelo" Style="{StaticResource Link}" Content="Instalar DGelo" VerticalAlignment="Center" Margin="12,0,0,6" Visibility="Collapsed" ToolTip="DGelo (experimental): o VODKA 0.7.3 com uma correção na memória da placa. Aproveita os shaders, os saves e os controles do seu VODKA."/>
           </StackPanel>
           <TextBlock Text="Grand Theft Auto VI" FontSize="32" FontWeight="Black"/>
           <TextBlock x:Name="TxtSubtitulo" Text="Build de Xbox Series rodando no PC" Style="{StaticResource Sub}" FontSize="13" Margin="0,0,0,12"/>
@@ -2599,11 +2600,18 @@ if (Test-Path (Join-Path $DgeloDir 'bin\launch.ps1')) { $ui.MotorDgelo.Visibilit
 # Instalar um motor do zero (para quem nao tem): atualizar-vodka.ps1 -Acao InstalarNovo, acompanhado pelo arquivo de status.
 # Sem VODKA: instala o VODKA (copia do CNF antigo). Com VODKA e sem DarlingLucia: instala o DarlingLucia (copia do VODKA).
 $script:novoMotor = $(if (-not $vodkaOk) { 'vodka' } elseif (-not $darlingOk) { 'darling' } else { '' })
-$NovoNome = $(if ($script:novoMotor) { Get-NomeDoMotor $script:novoMotor } else { '' })
-$NovoDir = $(if ($script:novoMotor -eq 'darling') { $DarlingDir } else { $VodkaDir })
-$NovoOrigem = $(if ($script:novoMotor -eq 'darling') { $VodkaDir } else { $CnfDir })
-$VodkaDadosDir = Join-Path $DadosRaiz $(if ($script:novoMotor -eq 'darling') { 'darling' } else { 'vodka' })
-$VodkaNovoStatus = Join-Path $VodkaDadosDir 'atualizacao-status.json'
+function Set-NovoMotor([string]$m) {
+    $script:novoMotor = $m
+    $script:NovoNome = $(if ($m) { Get-NomeDoMotor $m } else { '' })
+    $script:NovoDir = $(if ($m) { Get-DirMotor $m } else { $VodkaDir })
+    $script:NovoOrigem = $(if ($m -in 'darling', 'dgelo') { $VodkaDir } else { $CnfDir })
+    $script:VodkaDadosDir = Join-Path $DadosRaiz $(if ($m -in 'darling', 'dgelo') { $m } else { 'vodka' })
+    $script:VodkaNovoStatus = Join-Path $script:VodkaDadosDir 'atualizacao-status.json'
+    $script:BtnNovo = $(if ($m -eq 'dgelo') { $ui.BtnInstalarDgelo } else { $ui.BtnInstalarVodka })
+}
+Set-NovoMotor $script:novoMotor
+$script:motorBotao = $script:novoMotor   # o que o primeiro botao instala (o segundo e so do DGelo)
+if ($vodkaOk -and -not (Test-Path (Join-Path $DgeloDir 'bin\launch.ps1'))) { $ui.BtnInstalarDgelo.Visibility = 'Visible' }
 if (-not $vodkaOk) { $ui.MotorVodka.ToolTip = 'O VODKA ainda não está instalado. Clique em "Instalar VODKA".' }
 if ($script:novoMotor) {
     $ui.BtnInstalarVodka.Content = "Instalar $NovoNome"
@@ -2619,10 +2627,10 @@ $script:vnovoTimer.Add_Tick({
         Show-Aviso ("Instalando o $($NovoNome): " + $st.mensagem + $pc)
     }
     if (-not $script:vnovoProc -or $script:vnovoProc.HasExited) {
-        $this.Stop(); $ui.BtnInstalarVodka.IsEnabled = $true
+        $this.Stop(); $ui.BtnInstalarVodka.IsEnabled = $true; $ui.BtnInstalarDgelo.IsEnabled = $true
         if (Test-Path (Join-Path $NovoDir 'bin\launch.ps1')) {
-            $ui.BtnInstalarVodka.Visibility = 'Collapsed'
-            $pilula = $(if ($script:novoMotor -eq 'darling') { $ui.MotorDarling } else { $ui.MotorVodka })
+            $script:BtnNovo.Visibility = 'Collapsed'
+            $pilula = $(switch ($script:novoMotor) { 'darling' { $ui.MotorDarling } 'dgelo' { $ui.MotorDgelo } default { $ui.MotorVodka } })
             $pilula.Visibility = 'Visible'; $pilula.IsEnabled = $true; $pilula.ToolTip = $null
             Show-Aviso ([string]$st.mensagem)
             if ([Windows.MessageBox]::Show($janela, "O $NovoNome foi instalado.`n`nTrocar para o $NovoNome agora? (dá para voltar quando quiser)", "$NovoNome instalado", 'YesNo', 'Question') -eq 'Yes') { $pilula.IsChecked = $true }
@@ -2631,11 +2639,13 @@ $script:vnovoTimer.Add_Tick({
         }
     }
 })
-$ui.BtnInstalarVodka.Add_Click({
+function Start-InstalarMotor {
     if (Get-Process larp -ErrorAction SilentlyContinue) { Show-Aviso "Feche o jogo antes de instalar o $NovoNome."; return }
-    if (-not (Test-Path (Join-Path $NovoOrigem 'game-dir.txt'))) { Show-Aviso $(if ($script:novoMotor -eq 'darling') { 'Instale o VODKA primeiro: o DarlingLucia usa a mesma pasta do jogo que ele.' } else { 'Falta a pasta do jogo: o VODKA copia ela de uma instalação do CNF.' }); return }
+    if (-not (Test-Path (Join-Path $NovoOrigem 'game-dir.txt'))) { Show-Aviso $(if ($script:novoMotor -ne 'vodka') { "Instale o VODKA primeiro: o $NovoNome usa a mesma pasta do jogo que ele." } else { 'Falta a pasta do jogo: o VODKA copia ela de uma instalação do CNF.' }); return }
     $txt = $(if ($script:novoMotor -eq 'darling') {
         "Instalar o DarlingLucia em C:\Jogos\DARLING?`n`nBaixa a versão mais nova do GitHub (Praisser/DarlingLucia, uns 12 MB) e confere o código SHA-256.`n`nEle usa a mesma pasta do jogo do VODKA e recebe uma cópia dos seus saves, controles e gráficos do VODKA. O VODKA não é mexido. Na primeira vez os shaders são compilados do zero (demora)."
+    } elseif ($script:novoMotor -eq 'dgelo') {
+        "Instalar o DGelo em C:\Jogos\DGELO? (experimental)`n`nÉ o VODKA 0.7.3 com uma correção: o espaço das cópias antigas na memória da placa é reaproveitado em vez de só acumular. Baixa uns 15 MB do GitHub do launcher e confere o código SHA-256.`n`nEle aproveita os shaders já prontos do seu VODKA e recebe uma cópia dos seus saves, controles e gráficos. O VODKA não é mexido: dá para voltar quando quiser. Precisa do VODKA 0.7.3."
     } else {
         "Instalar o VODKA em C:\Jogos\VODKA?`n`nBaixa a versão mais nova do GitHub (skuza-oss/vodka, uns 40 MB) e os componentes (DLSS, Direct3D 12, frame gen).`n`nEle usa a mesma pasta do jogo do CNF e recebe uma cópia dos seus saves, controles e gráficos do CNF. O CNF não é mexido."
     })
@@ -2644,10 +2654,12 @@ $ui.BtnInstalarVodka.Add_Click({
     Remove-Item $VodkaNovoStatus -ErrorAction SilentlyContinue
     $arg = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -Acao InstalarNovo -Motor {4} -Dados "{1}" -Pasta "{2}" -Cnf "{3}"' -f (Join-Path $Raiz 'atualizar-vodka.ps1'), $VodkaDadosDir, $NovoDir, $NovoOrigem, $script:novoMotor
     $script:vnovoProc = Start-Process powershell.exe -ArgumentList $arg -WindowStyle Hidden -PassThru
-    $ui.BtnInstalarVodka.IsEnabled = $false
+    $ui.BtnInstalarVodka.IsEnabled = $false; $ui.BtnInstalarDgelo.IsEnabled = $false
     Show-Aviso "Instalando o $NovoNome..."
     $script:vnovoTimer.Start()
-})
+}
+$ui.BtnInstalarVodka.Add_Click({ Set-NovoMotor $script:motorBotao; Start-InstalarMotor })
+$ui.BtnInstalarDgelo.Add_Click({ Set-NovoMotor 'dgelo'; Start-InstalarMotor })
 function Switch-Motor([string]$novo) {
     if ($novo -eq $Motor -or $Captura) { return }
     if (Get-Process larp -ErrorAction SilentlyContinue) {
@@ -2672,7 +2684,7 @@ $ui.MotorVodka.Add_Checked({ Switch-Motor 'vodka' })
 $ui.MotorDarling.Add_Checked({ Switch-Motor 'darling' })
 $ui.MotorDgelo.Add_Checked({ Switch-Motor 'dgelo' })
 if ($Motor -eq 'dgelo') {
-    $ui.TxtUpdDescricao.Text = "O DGelo é o VODKA com uma correção na memória da placa, compilado neste PC. Ele não atualiza por aqui: quando sair um VODKA novo, a correção precisa ser encaixada e compilada de novo."
+    $ui.TxtUpdDescricao.Text = "O DGelo é o VODKA com uma correção na memória da placa, compilado por nós. Ele não atualiza por aqui: quando sair um VODKA novo, a correção precisa ser encaixada e compilada de novo."
     $ui.BtnProcurar.Visibility = 'Collapsed'; $ui.ChkAutoBaixar.Visibility = 'Collapsed'
 }
 $script:lupdTimer = New-Object Windows.Threading.DispatcherTimer
