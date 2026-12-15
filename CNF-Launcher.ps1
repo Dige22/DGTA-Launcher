@@ -35,15 +35,18 @@ try {
 # launcher (config, historico) proprios: dados\vodka e dados\darling. Trocar reinicia o launcher.
 $VodkaDir   = 'C:\Jogos\VODKA'
 $DarlingDir = 'C:\Jogos\DARLING'
-$NomesMotor = @{ cnf = 'CNF'; vodka = 'VODKA'; darling = 'DARLINGLUCIA'; whiskey = 'WHISKEY' }   # cnf/whiskey: so para o historico antigo
+# DGelo: VODKA compilado por nos com a correcao de memoria da placa (skuza-oss/vodka, proposta 2155). So aparece se a pasta
+# existir. Nao atualiza sozinho: uma versao nova precisa ser compilada de novo (codigo em C:\Jogos\DGELO-codigo).
+$DgeloDir   = 'C:\Jogos\DGELO'
+$NomesMotor = @{ cnf = 'CNF'; vodka = 'VODKA'; darling = 'DARLINGLUCIA'; dgelo = 'DGELO'; whiskey = 'WHISKEY' }   # cnf/whiskey: so para o historico antigo
 $MotorFile = Join-Path $DadosRaiz 'motor.txt'
 $Motor     = 'vodka'
 try {
     $mt = (Get-Content $MotorFile -TotalCount 1 -ErrorAction Stop).Trim()
-    if ($mt -in 'vodka', 'darling' -and (Test-Path (Join-Path $(if ($mt -eq 'darling') { $DarlingDir } else { $VodkaDir }) 'bin\launch.ps1'))) { $Motor = $mt }
+    if ($mt -in 'vodka', 'darling', 'dgelo' -and (Test-Path (Join-Path $(switch ($mt) { 'darling' { $DarlingDir } 'dgelo' { $DgeloDir } default { $VodkaDir } }) 'bin\launch.ps1'))) { $Motor = $mt }
 } catch {}
 $TipoVodka = $true     # VODKA e DarlingLucia: mesmo formato de pasta, mesmas opcoes e o mesmo atualizador
-$JogoDir   = switch ($Motor) { 'darling' { $DarlingDir } default { $VodkaDir } }
+$JogoDir   = switch ($Motor) { 'darling' { $DarlingDir } 'dgelo' { $DgeloDir } default { $VodkaDir } }
 $Dados     = if ($TipoVodka) { Join-Path $DadosRaiz $Motor } else { $DadosRaiz }
 $Limpar    = Join-Path $Raiz 'limpar-ram-launcher.ps1'
 $Vigia     = Join-Path $Raiz 'vigia.exe'
@@ -64,6 +67,7 @@ $OptionsIni  = Join-Path $JogoDir 'options.ini'
 # O painel Atualizacoes segue o motor escolhido: CNF (atualizar-cnf.ps1, dados\) ou VODKA (atualizar-vodka.ps1, dados\vodka).
 $NomeUpd   = $NomesMotor[$Motor]
 $UpdScript = Join-Path $Raiz $(if ($TipoVodka) { 'atualizar-vodka.ps1' } else { 'atualizar-cnf.ps1' })   # o do VODKA tambem atualiza o Darling (-Motor darling)
+if ($Motor -eq 'dgelo') { $UpdScript = Join-Path $Raiz 'sem-atualizador-dgelo' }   # nao existe de proposito: o atualizador trocaria o DGelo pelo VODKA comum
 $UpdDados  = if ($TipoVodka) { $Dados } else { $DadosRaiz }
 $UpdStatus = Join-Path $UpdDados 'atualizacao-status.json'
 $UpdInfo   = Join-Path $UpdDados 'atualizacao-info.json'
@@ -75,7 +79,7 @@ New-Item -ItemType Directory -Force $Dados | Out-Null
 # Primeira vez no VODKA: comeca com as mesmas escolhas do launcher do CNF (so a config, nao o historico).
 # No Darling: comeca com as escolhas do VODKA (os dois sao do mesmo tipo).
 $cfgOrigem = Join-Path $DadosRaiz 'config.json'
-if ($Motor -eq 'darling' -and (Test-Path (Join-Path $DadosRaiz 'vodka\config.json'))) { $cfgOrigem = Join-Path $DadosRaiz 'vodka\config.json' }
+if ($Motor -in 'darling', 'dgelo' -and (Test-Path (Join-Path $DadosRaiz 'vodka\config.json'))) { $cfgOrigem = Join-Path $DadosRaiz 'vodka\config.json' }
 if ($Dados -ne $DadosRaiz -and -not (Test-Path (Join-Path $Dados 'config.json')) -and (Test-Path $cfgOrigem)) {
     Copy-Item $cfgOrigem (Join-Path $Dados 'config.json')
 }
@@ -130,8 +134,8 @@ function ConvertTo-Data($v) {
     return [datetime]::Parse([string]$v, [Globalization.CultureInfo]::InvariantCulture)
 }
 # Tempo de jogo e historico sao dos dois motores juntos: CNF em dados\, VODKA em dados\vodka (cada sessao sabe de qual veio).
-$SessArquivos = [ordered]@{ cnf = (Join-Path $DadosRaiz 'sessoes.jsonl'); vodka = (Join-Path $DadosRaiz 'vodka\sessoes.jsonl'); darling = (Join-Path $DadosRaiz 'darling\sessoes.jsonl') }
-$DiagArquivos = @((Join-Path $DadosRaiz 'diagnosticos.jsonl'), (Join-Path $DadosRaiz 'vodka\diagnosticos.jsonl'), (Join-Path $DadosRaiz 'darling\diagnosticos.jsonl'))
+$SessArquivos = [ordered]@{ cnf = (Join-Path $DadosRaiz 'sessoes.jsonl'); vodka = (Join-Path $DadosRaiz 'vodka\sessoes.jsonl'); darling = (Join-Path $DadosRaiz 'darling\sessoes.jsonl'); dgelo = (Join-Path $DadosRaiz 'dgelo\sessoes.jsonl') }
+$DiagArquivos = @((Join-Path $DadosRaiz 'diagnosticos.jsonl'), (Join-Path $DadosRaiz 'vodka\diagnosticos.jsonl'), (Join-Path $DadosRaiz 'darling\diagnosticos.jsonl'), (Join-Path $DadosRaiz 'dgelo\diagnosticos.jsonl'))
 function Read-Sessoes {
     $lista = foreach ($mo in $SessArquivos.Keys) {
         $arq = $SessArquivos[$mo]
@@ -433,6 +437,7 @@ function Format-Quando([datetime]$d) {
             <RadioButton x:Name="MotorCnf" Style="{StaticResource Pilula}" GroupName="motor" Content="CNF" Visibility="Collapsed"/>
             <RadioButton x:Name="MotorVodka" Style="{StaticResource Pilula}" GroupName="motor" Content="VODKA"/>
             <RadioButton x:Name="MotorDarling" Style="{StaticResource Pilula}" GroupName="motor" Content="DARLINGLUCIA" ToolTip="DarlingLucia (github.com/Praisser/DarlingLucia): feito a partir do larp e do VODKA, com ajustes de desempenho."/>
+            <RadioButton x:Name="MotorDgelo" Style="{StaticResource Pilula}" GroupName="motor" Content="DGELO" Visibility="Collapsed" ToolTip="DGelo: o VODKA com uma correção que reaproveita a memória da placa em vez de só acumular. Experimental."/>
             <Button x:Name="BtnInstalarVodka" Style="{StaticResource Link}" Content="Instalar VODKA" VerticalAlignment="Center" Margin="2,0,0,6" Visibility="Collapsed" ToolTip="Baixa o VODKA e deixa pronto, com a pasta do jogo, os controles e os saves do CNF"/>
           </StackPanel>
           <TextBlock Text="Grand Theft Auto VI" FontSize="32" FontWeight="Black"/>
@@ -857,8 +862,8 @@ function Format-Quando([datetime]$d) {
             <TextBlock Text="Saves" FontSize="22" FontWeight="Bold" VerticalAlignment="Center"/>
           </DockPanel>
           <TextBlock DockPanel.Dock="Top" Style="{StaticResource Sub}" TextWrapping="Wrap" Margin="0,0,0,14"
-                     Text="Escolha um save e clique em Instalar: ele vai para os dois motores (VODKA e DARLINGLUCIA). Nada se perde: o que for substituído fica guardado."/>
-          <UniformGrid DockPanel.Dock="Top" Columns="2" Margin="0,0,0,14">
+                     Text="Escolha um save e clique em Instalar: ele vai para todos os motores instalados. Nada se perde: o que for substituído fica guardado."/>
+          <UniformGrid x:Name="GradeSaves" DockPanel.Dock="Top" Columns="2" Margin="0,0,0,14">
             <Border Style="{StaticResource Card}" Margin="0,0,6,0" Padding="16,10" Visibility="Collapsed">
               <DockPanel>
                 <Button x:Name="BtnGuardarCnf" DockPanel.Dock="Right" Style="{StaticResource Seletor}" Height="32" VerticalAlignment="Top" Content="Guardar"/>
@@ -889,6 +894,17 @@ function Format-Quando([datetime]$d) {
                   <TextBlock x:Name="TxtSaveDarling" Text="—" FontSize="15" FontWeight="Bold" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
                   <TextBlock x:Name="TxtSaveDarlingSub" Style="{StaticResource Sub}" TextTrimming="CharacterEllipsis"/>
                   <StackPanel x:Name="SlotsDarling" Margin="0,4,0,0"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+            <Border x:Name="CardSaveDgelo" Style="{StaticResource Card}" Margin="12,0,0,0" Padding="16,10" Visibility="Collapsed">
+              <DockPanel>
+                <Button x:Name="BtnGuardarDgelo" DockPanel.Dock="Right" Style="{StaticResource Seletor}" Height="32" VerticalAlignment="Top" Content="Guardar"/>
+                <StackPanel Margin="0,0,10,0">
+                  <TextBlock Text="NO DGELO" Style="{StaticResource Label}"/>
+                  <TextBlock x:Name="TxtSaveDgelo" Text="—" FontSize="15" FontWeight="Bold" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock x:Name="TxtSaveDgeloSub" Style="{StaticResource Sub}" TextTrimming="CharacterEllipsis"/>
+                  <StackPanel x:Name="SlotsDgelo" Margin="0,4,0,0"/>
                 </StackPanel>
               </DockPanel>
             </Border>
@@ -1593,7 +1609,7 @@ $ui.BtnJogar.Add_Click({
     $sync = ''
     try { Backup-TodosSaves } catch {}
     # com 3 motores: confere cada um dos outros (so traz se o save dele for mais novo que o daqui)
-    foreach ($outro in @('vodka', 'darling' | Where-Object { $_ -ne $Motor })) {
+    foreach ($outro in @('vodka', 'darling', 'dgelo' | Where-Object { $_ -ne $Motor })) {
         if (-not (Test-Path (Join-Path (Get-DirMotor $outro) 'bin\larp.exe'))) { continue }
         $ui.OverlayTxt.Text = 'Sincronizando o save...'; Update-Tela
         try {
@@ -1751,7 +1767,7 @@ if ($TipoVodka) {
     )
 }
 # So no VODKA 0.7.3+, e so com o arquivo do DLSS 5 instalado (bin\dlss-nr-compat para RTX 20/30/40, bin\dlss para RTX 50): DLSS 5, experimental
-if ($Motor -eq 'vodka' -and ((Test-Path (Join-Path $JogoDir 'bin\dlss-nr-compat\nvngx_dlssnr.dll')) -or (Test-Path (Join-Path $JogoDir 'bin\dlss\nvngx_dlssnr.dll')))) {
+if ($Motor -in 'vodka', 'dgelo' -and ((Test-Path (Join-Path $JogoDir 'bin\dlss-nr-compat\nvngx_dlssnr.dll')) -or (Test-Path (Join-Path $JogoDir 'bin\dlss\nvngx_dlssnr.dll')))) {
     $iNr = [array]::FindIndex([object[]]$Graficos, [Predicate[object]] { param($x) $x.chave -eq 'upscaler_mode' }) + 1
     $nr = @(
         @{ chave = 'neural_rendering'; arq = 's'; vazio = 'default'; igual = @{ 'default' = 'off' }; nome = 'DLSS 5 (experimental)'; dica = 'IA da NVIDIA que deixa a imagem final mais realista. Pesa muito na placa e na memória dela: o FPS cai. Precisa do DLSS ligado. Se o jogo fechar, desligue aqui. Também liga e desliga no F10 com o jogo aberto.'
@@ -1922,7 +1938,7 @@ function Get-LarpComPerfil {
 # O perfil da NVIDIA vale por programa: o VODKA tem o "nvprofile" dele (sem --mb; sem administrador so confere).
 function Get-ExesPerfilMotores {
     $l = @()
-    foreach ($m in @('vodka')) { $e = Join-Path (Get-DirMotor $m) 'bin\larp.exe'; if (Test-Path $e) { $l += @{ motor = $m; exe = $e } } }
+    foreach ($m in @('vodka', 'dgelo')) { $e = Join-Path (Get-DirMotor $m) 'bin\larp.exe'; if (Test-Path $e) { $l += @{ motor = $m; exe = $e } } }
     $l
 }
 function Get-HeapMotorVodka([string]$exe) {
@@ -1942,7 +1958,7 @@ function Get-ShaderHeap {
     $r = @{ nvidia = $false; mb = -1; erro = '' }
     try { $r.nvidia = [bool](@(Get-CimInstance Win32_VideoController | Where-Object { $_.Name -match 'NVIDIA' }).Count) } catch {}
     if (-not $r.nvidia) { return $r }
-    if ($Motor -eq 'vodka') {
+    if ($Motor -in 'vodka', 'dgelo') {
         # VODKA: confere o perfil do proprio larp.exe (o DarlingLucia usa o caminho do CNF, abaixo)
         $mb = Get-HeapMotorVodka (Join-Path $JogoDir 'bin\larp.exe')
         if ($mb -ge 0) { $r.mb = $mb; return $r }
@@ -2192,7 +2208,7 @@ function Update-PainelAtualizar {
         $ui.TxtVerNovaSub.ToolTip = $(if ($i.cache) { [string]$i.cache } else { $null })
         $ui.TxtNotas.Text = ConvertFrom-Notas ([string]$i.notas)
     } else {
-        $ui.TxtVerNova.Visibility = 'Collapsed'; $ui.TxtVerNovaSub.Text = ''; $ui.TxtNotas.Text = 'Clique em Procurar para ver as novidades.'
+        $ui.TxtVerNova.Visibility = 'Collapsed'; $ui.TxtVerNovaSub.Text = ''; $ui.TxtNotas.Text = $(if ($Motor -eq 'dgelo') { "O DGelo é o VODKA 0.7.3 com uma correção: o espaço das cópias antigas na memória da placa é reaproveitado em vez de só acumular.`n`nEle não atualiza por aqui. Quando sair um VODKA novo, a correção precisa ser encaixada e compilada de novo." } else { 'Clique em Procurar para ver as novidades.' })
     }
     # Botoes que nao servem agora somem (em vez de ficarem apagados na tela).
     $podeBaixar = [bool]($e -and $e.tem_nova -and -not $e.baixado)
@@ -2216,6 +2232,7 @@ function Update-PainelAtualizar {
             $ui.TxtAtualizarStatus.Foreground = New-Brush '#E0D6EE'
             $ui.TxtAtualizarStatus.Text = $(if ($TipoVodka -and -not (Test-CnfInstalado)) { "O $NomeUpd não está instalado em $JogoDir." }
                 elseif (-not (Test-CnfInstalado)) { 'O CNF ainda não está instalado neste PC. Clique em Instalar e escolha a pasta do jogo (a que tem o game_scarlett_master.exe).' }
+                elseif ($Motor -eq 'dgelo') { 'Em uso: ' + (Get-NomeMotor) }
                 elseif (-not $e) { 'Clique em "Procurar agora" para ver se tem versão nova.' }
                 elseif ($e.baixado) { "O $NomeUpd $($e.info.nova) já está baixado e conferido. Quando quiser, clique em Instalar (com o jogo fechado)." }
                 elseif ($e.tem_nova) { "Tem versão nova: $($e.info.nova). Clique em Baixar." }
@@ -2410,7 +2427,7 @@ function Set-PctSave([string]$missao) {
     [IO.File]::WriteAllText($PctFile, ($o | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
     Update-PainelSaves; Update-CardSave
 }
-function Get-DirMotor([string]$m) { switch ($m) { 'vodka' { $VodkaDir } 'darling' { $DarlingDir } default { $CnfDir } } }
+function Get-DirMotor([string]$m) { switch ($m) { 'vodka' { $VodkaDir } 'darling' { $DarlingDir } 'dgelo' { $DgeloDir } default { $CnfDir } } }
 function Get-NomeDoMotor([string]$m) { if ($NomesMotor.ContainsKey($m)) { $NomesMotor[$m] } else { 'CNF' } }
 function Get-SaveQuando($a) {
     # "salvo hoje às 13:04 · automático"
@@ -2435,13 +2452,14 @@ function New-LinhaSlot([string]$missao) {
     $tb
 }
 function Update-PainelSaves {
-    $noMotor = @{ cnf = @{}; vodka = @{}; darling = @{} }   # chave do save -> esta instalado nesse motor
+    $noMotor = @{ cnf = @{}; vodka = @{}; darling = @{}; dgelo = @{} }   # chave do save -> esta instalado nesse motor
     $cartoes = @{
         cnf     = @{ tit = $ui.TxtSaveCnf; sub = $ui.TxtSaveCnfSub; btn = $ui.BtnGuardarCnf; painel = $ui.SlotsCnf }
         vodka   = @{ tit = $ui.TxtSaveVodka; sub = $ui.TxtSaveVodkaSub; btn = $ui.BtnGuardarVodka; painel = $ui.SlotsVodka }
         darling = @{ tit = $ui.TxtSaveDarling; sub = $ui.TxtSaveDarlingSub; btn = $ui.BtnGuardarDarling; painel = $ui.SlotsDarling }
+        dgelo   = @{ tit = $ui.TxtSaveDgelo; sub = $ui.TxtSaveDgeloSub; btn = $ui.BtnGuardarDgelo; painel = $ui.SlotsDgelo }
     }
-    foreach ($m in 'vodka', 'darling') {
+    foreach ($m in 'vodka', 'darling', 'dgelo') {
         $tit = $cartoes[$m].tit; $sub = $cartoes[$m].sub; $btn = $cartoes[$m].btn
         $painel = $cartoes[$m].painel; $painel.Children.Clear()
         $tit.Visibility = 'Collapsed'; $sub.Visibility = 'Collapsed'
@@ -2468,7 +2486,7 @@ function Update-PainelSaves {
     foreach ($u in $unicos.Values) {
         $it = New-Object Windows.Controls.ListBoxItem; $it.Tag = $u
         $dp = New-Object Windows.Controls.DockPanel
-        $em = @(); if ($noMotor.cnf.ContainsKey($u.Chave)) { $em += 'CNF' }; if ($noMotor.vodka.ContainsKey($u.Chave)) { $em += 'VODKA' }; if ($noMotor.darling.ContainsKey($u.Chave)) { $em += 'DARLING' }
+        $em = @(); if ($noMotor.cnf.ContainsKey($u.Chave)) { $em += 'CNF' }; if ($noMotor.vodka.ContainsKey($u.Chave)) { $em += 'VODKA' }; if ($noMotor.darling.ContainsKey($u.Chave)) { $em += 'DARLING' }; if ($noMotor.dgelo.ContainsKey($u.Chave)) { $em += 'DGELO' }
         if ($em.Count) {
             $tg = New-Object Windows.Controls.TextBlock; $tg.Text = '✓ ' + ($em -join '  ✓ '); $tg.FontSize = 11; $tg.Foreground = New-Brush '#8E7FA6'; $tg.VerticalAlignment = 'Center'
             [Windows.Controls.DockPanel]::SetDock($tg, 'Right'); [void]$dp.Children.Add($tg)
@@ -2507,7 +2525,7 @@ function Install-SaveNosMotores {
     $u = $ui.ListaSaves.SelectedItem.Tag; if (-not $u) { return }
     if (Get-Process larp -ErrorAction SilentlyContinue) { Set-SavesStatus 'Feche o jogo antes de instalar um save.' '#FFB86B'; return }
     $alvos = @(); $substitui = @()
-    foreach ($m in 'vodka', 'darling') {
+    foreach ($m in 'vodka', 'darling', 'dgelo') {
         $dir = Get-DirMotor $m
         if (-not (Test-Path (Join-Path $dir 'bin\larp.exe'))) { continue }
         $atual = $null; try { $atual = @(Get-SlotsSave (Get-PastaSaves $dir)) | Where-Object { $_.Slot -eq $u.Slot } | Select-Object -First 1 } catch {}
@@ -2534,6 +2552,7 @@ $ui.BtnPctSave.Add_Click({ if ($ui.ListaSaves.SelectedItem -and $ui.ListaSaves.S
 $ui.BtnGuardarCnf.Add_Click({ Save-DoMotor 'cnf' })
 $ui.BtnGuardarVodka.Add_Click({ Save-DoMotor 'vodka' })
 $ui.BtnGuardarDarling.Add_Click({ Save-DoMotor 'darling' })
+$ui.BtnGuardarDgelo.Add_Click({ Save-DoMotor 'dgelo' })
 $ui.BtnInstalarSave.Add_Click({ Install-SaveNosMotores })
 $ui.BtnImportarSave.Add_Click({
     $d = New-Object Microsoft.Win32.OpenFileDialog; $d.Filter = 'Save em zip (*.zip)|*.zip'; $d.Title = 'Escolha o zip do save'
@@ -2544,7 +2563,7 @@ $ui.BtnImportarSave.Add_Click({
 $ui.BtnProcurarSaves.Add_Click({
     Set-SavesStatus 'Procurando saves no PC (só lendo, nada é mexido)...'; Update-Tela
     try {
-        $novos = @(Import-SavesDoPC $SavesLib (Get-RaizesBusca) @((Get-PastaSaves $CnfDir), (Get-PastaSaves $VodkaDir), (Get-PastaSaves $DarlingDir)))
+        $novos = @(Import-SavesDoPC $SavesLib (Get-RaizesBusca) @((Get-PastaSaves $CnfDir), (Get-PastaSaves $VodkaDir), (Get-PastaSaves $DarlingDir), (Get-PastaSaves $DgeloDir)))
         Update-PainelSaves
         if ($novos.Count) { Set-SavesStatus "$($novos.Count) save(s) encontrado(s) e trazido(s) para a lista. Os originais ficaram onde estavam." '#3DDC84' }
         else { Set-SavesStatus 'Nenhum save novo: todos os que estão no PC já estão na lista.' }
@@ -2557,7 +2576,7 @@ try { Update-CardSave } catch {}
 # launcher abre (inclusive quando volta depois de uma partida) e ao clicar em Jogar. So copia quando o save mudou.
 $BackupRaiz = 'C:\Jogos\SAVES-BACKUP'
 function Backup-TodosSaves {
-    foreach ($m in 'vodka', 'darling') {
+    foreach ($m in 'vodka', 'darling', 'dgelo') {
         $d = Get-DirMotor $m
         if (-not (Test-Path (Join-Path $d 'bin\larp.exe'))) { continue }
         try { [void](Backup-SavesPasta $d $BackupRaiz (Get-NomeDoMotor $m)) } catch {}
@@ -2575,6 +2594,8 @@ $ui.MotorVodka.IsEnabled = $vodkaOk
 $ui.MotorDarling.IsChecked = ($Motor -eq 'darling')
 $darlingOk = Test-Path (Join-Path $DarlingDir 'bin\launch.ps1')
 if (-not $darlingOk) { $ui.MotorDarling.Visibility = 'Collapsed' }   # so aparece para quem instalou
+$ui.MotorDgelo.IsChecked = ($Motor -eq 'dgelo')
+if (Test-Path (Join-Path $DgeloDir 'bin\launch.ps1')) { $ui.MotorDgelo.Visibility = 'Visible'; $ui.CardSaveDgelo.Visibility = 'Visible'; $ui.GradeSaves.Columns = 3 }
 # Instalar um motor do zero (para quem nao tem): atualizar-vodka.ps1 -Acao InstalarNovo, acompanhado pelo arquivo de status.
 # Sem VODKA: instala o VODKA (copia do CNF antigo). Com VODKA e sem DarlingLucia: instala o DarlingLucia (copia do VODKA).
 $script:novoMotor = $(if (-not $vodkaOk) { 'vodka' } elseif (-not $darlingOk) { 'darling' } else { '' })
@@ -2630,7 +2651,7 @@ $ui.BtnInstalarVodka.Add_Click({
 function Switch-Motor([string]$novo) {
     if ($novo -eq $Motor -or $Captura) { return }
     if (Get-Process larp -ErrorAction SilentlyContinue) {
-        $ui.MotorCnf.IsChecked = ($Motor -eq 'cnf'); $ui.MotorVodka.IsChecked = ($Motor -eq 'vodka'); $ui.MotorDarling.IsChecked = ($Motor -eq 'darling')
+        $ui.MotorCnf.IsChecked = ($Motor -eq 'cnf'); $ui.MotorVodka.IsChecked = ($Motor -eq 'vodka'); $ui.MotorDarling.IsChecked = ($Motor -eq 'darling'); $ui.MotorDgelo.IsChecked = ($Motor -eq 'dgelo')
         Show-Aviso 'Feche o jogo antes de trocar de motor.'; return
     }
     Save-Config
@@ -2649,6 +2670,11 @@ if ($TipoVodka) {
 $ui.MotorCnf.Add_Checked({ Switch-Motor 'cnf' })
 $ui.MotorVodka.Add_Checked({ Switch-Motor 'vodka' })
 $ui.MotorDarling.Add_Checked({ Switch-Motor 'darling' })
+$ui.MotorDgelo.Add_Checked({ Switch-Motor 'dgelo' })
+if ($Motor -eq 'dgelo') {
+    $ui.TxtUpdDescricao.Text = "O DGelo é o VODKA com uma correção na memória da placa, compilado neste PC. Ele não atualiza por aqui: quando sair um VODKA novo, a correção precisa ser encaixada e compilada de novo."
+    $ui.BtnProcurar.Visibility = 'Collapsed'; $ui.ChkAutoBaixar.Visibility = 'Collapsed'
+}
 $script:lupdTimer = New-Object Windows.Threading.DispatcherTimer
 $script:lupdTimer.Interval = [TimeSpan]::FromMilliseconds(500)
 $script:lupdTimer.Add_Tick({
@@ -2707,7 +2733,7 @@ $ui.BtnApagarAntigas.Add_Click({
     if ([Windows.MessageBox]::Show($janela, $txt, 'Apagar versões antigas', 'YesNo', 'Warning') -ne 'Yes') { return }
     Start-Atualizador 'ApagarAntigas'
 })
-$ui.BtnGithub.Add_Click({ $e = Get-UpdEstado; $u = $(if ($e -and $e.info.pagina) { [string]$e.info.pagina } elseif ($Motor -eq 'darling') { 'https://github.com/Praisser/DarlingLucia/releases' } elseif ($Motor -eq 'vodka') { 'https://github.com/skuza-oss/vodka/releases' } else { 'https://github.com/larpcity/larp/releases' }); if ($u -match '^https://github\.com/') { Start-Process $u } })
+$ui.BtnGithub.Add_Click({ $e = Get-UpdEstado; $u = $(if ($e -and $e.info.pagina) { [string]$e.info.pagina } elseif ($Motor -eq 'darling') { 'https://github.com/Praisser/DarlingLucia/releases' } elseif ($Motor -in 'vodka', 'dgelo') { 'https://github.com/skuza-oss/vodka/releases' } else { 'https://github.com/larpcity/larp/releases' }); if ($u -match '^https://github\.com/') { Start-Process $u } })
 $ui.ChkAutoBaixar.IsChecked = [bool]$cfg.auto_baixar
 $ui.ChkAutoBaixar.Add_Click({ $cfg.auto_baixar = [bool]$ui.ChkAutoBaixar.IsChecked; Save-Config })
 

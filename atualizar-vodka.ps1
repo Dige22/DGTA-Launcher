@@ -227,7 +227,8 @@ try {
             New-Item -ItemType Directory -Force (Join-Path $bk 'bin') | Out-Null
             $itensBin = @(Get-ChildItem $src | Where-Object { $_.Name -notin $Docs } | ForEach-Object { if ($_.Name -eq $ExeNome) { 'larp.exe' } else { $_.Name } })
             foreach ($n in $itensBin) { $p = Join-Path $Bin $n; if (Test-Path $p) { Copy-Item $p (Join-Path $bk 'bin') -Recurse -Force } }
-            foreach ($n in $Docs + 'VERSAO.txt') { $p = Join-Path $Pasta $n; if (Test-Path $p) { Copy-Item $p $bk -Force } }
+            # (teclado e controle: a atualizacao nao mexe neles, mas a copia fica junto por seguranca)
+            foreach ($n in $Docs + 'VERSAO.txt', 'bindings.ini', 'controls.ini', 'atalhos-controle.ini') { $p = Join-Path $Pasta $n; if (Test-Path $p) { Copy-Item $p $bk -Force } }
             $script:backupFeito = [pscustomobject]@{ pasta = $bk; itens = $itensBin; tmp = $tmp }
 
             # 3. troca os arquivos do programa

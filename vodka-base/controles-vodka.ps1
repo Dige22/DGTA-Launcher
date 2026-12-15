@@ -3,12 +3,15 @@
 # 1. Modo de entrada (menu_style.ini, "controls = auto|pad|mnk"): "pad" desliga teclado e mouse no VODKA (LARP_MNK=0).
 #    Devolve 'pad', 'auto' ou 'mnk'.
 # 2. Teclado (controls.ini, nomes do CNF) -> bindings.ini (nomes do VODKA: botoes do controle).
-#    So reescreve o bindings.ini quando o controls.ini e mais novo (mudado no launcher); o que mudar no F10 -> Controls
-#    do VODKA fica. O bindings.ini anterior vai para bindings.ini.bak. Tecla desconhecida e pulada (o VODKA desligaria
+#    So mexe no bindings.ini quando o controls.ini mudou no launcher, e ai troca so as teclas que mudaram: o que foi
+#    mudado no F10 -> Controls do VODKA fica, inclusive depois de atualizar o VODKA. Para saber quem mudou o que, guarda
+#    em bindings.ini.base o ultimo que o launcher gerou. O bindings.ini anterior vai para bindings.ini.bak. Tecla desconhecida e pulada (o VODKA desligaria
 #    o teclado inteiro com uma tecla que ele nao conhece).
 # 3. VODKA 0.7.0 ou mais novo: cada botao do bindings.ini passou a ser "o que esse botao faz no esquema PADRAO do
 #    GTA" (o VODKA converte para o esquema escolhido no jogo). Os nomes do CNF sao botoes do esquema do jogador
 #    (sprint = A pula, crouch = LS corre...), entao correr, pular, agachar e recarregar vao para os botoes do padrao.
+#    Do 0.7.2 em diante o VODKA so faz essa conversao se o arquivo tiver "AutoPadLayout = 1". Sem essa linha as teclas
+#    trocavam de funcao depois de atualizar. Ela e posta no arquivo que ja existe, sem mexer no resto.
 param([string]$Pasta = (Split-Path -Parent $PSScriptRoot), [switch]$Forcar)
 $ErrorActionPreference = 'Stop'
 
@@ -23,12 +26,22 @@ if (Test-Path $menuIni) {
 $controls = Join-Path $Pasta 'controls.ini'
 $bindings = Join-Path $Pasta 'bindings.ini'
 if (-not (Test-Path $controls)) { return $modo }
-# versao do VODKA (VERSAO.txt, "v0.7.0")
+# versao do VODKA (VERSAO.txt, "v0.7.0"; no DGelo "v1.0 (VODKA 0.7.3)")
 $v07 = $false
-try { $vt = (Get-Content (Join-Path $Pasta 'VERSAO.txt') -TotalCount 1).Trim().TrimStart('v', 'V'); $v07 = [version]($vt -replace '[^0-9.].*$', '') -ge [version]'0.7' } catch {}
+try { $vt = (Get-Content (Join-Path $Pasta 'VERSAO.txt') -TotalCount 1).Trim(); if ($vt -match 'VODKA\s+v?([0-9.]+)') { $vt = $Matches[1] }; $vt = $vt.TrimStart('v', 'V'); $v07 = [version]($vt -replace '[^0-9.].*$', '') -ge [version]'0.7' } catch {}
 $marca = '# formato do VODKA 0.7 (acoes do esquema padrao, v2: corpo a corpo e buzina)'
-$temMarca = (Test-Path $bindings) -and ([IO.File]::ReadAllText($bindings).Contains($marca))
-if (-not $Forcar -and $temMarca -eq $v07 -and (Test-Path $bindings) -and (Get-Item $bindings).LastWriteTime -ge (Get-Item $controls).LastWriteTime) { return $modo }
+$base = "$bindings.base"
+$utf8 = New-Object Text.UTF8Encoding($false)
+$atual = $(if (Test-Path $bindings) { [IO.File]::ReadAllText($bindings) } else { '' })
+# formato 0.7: gerado por nos (qualquer versao da marca) ou escrito pelo proprio VODKA (tem AutoPadLayout)
+$nosso07 = $atual.Contains('# formato do VODKA 0.7')
+$temAuto = $atual -match '(?m)^[ \t]*Auto_?Pad_?Layout[ \t]*='
+$formatoMudou = ($nosso07 -or $temAuto) -ne $v07
+# o programa conhece o AutoPadLayout? (VODKA 0.7.1+; o DarlingLucia 2.4 nao)
+$conheceAuto = $temAuto
+if ($v07 -and -not $temAuto) {
+    try { $conheceAuto = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes((Join-Path $Pasta 'bin\larp.exe'))).IndexOf('AutoPadLayout', [StringComparison]::Ordinal) -ge 0 } catch {}
+}
 
 $cnf = @{}
 foreach ($ln in Get-Content $controls) {
@@ -85,6 +98,7 @@ $linhas = @(
     ('InvertY = ' + (& $um $cnf['invert_y'] '0'))
     'MenuMouse = 1'
     'Prompts = auto'
+    $(if ($v07 -and $conheceAuto) { 'AutoPadLayout = 1' })
     ('KeyboardDriving = ' + (& $um $cnf['keyboard_driving'] '1'))
     ('VehicleAutoCenter = ' + $(if ($cnf['vehicle_auto_center'] -eq '0') { 'off' } else { 'auto' }))
     'NativeActions = 1'
@@ -113,6 +127,37 @@ foreach ($k in $saida.Keys) {
     $v = if ($saida[$k].Count) { ($saida[$k] | ForEach-Object { if ($_.Length -gt 1) { $_.Substring(0, 1) + $_.Substring(1).ToLowerInvariant() } else { $_ } }) -join ', ' } else { 'none' }
     $linhas += "$k = $v"
 }
-if (Test-Path $bindings) { Copy-Item $bindings "$bindings.bak" -Force }
-[IO.File]::WriteAllLines($bindings, $linhas, (New-Object Text.UTF8Encoding($false)))
+$linhas = @($linhas | Where-Object { $_ })
+
+function Read-Chaves([string[]]$ls) {
+    $h = [ordered]@{}
+    foreach ($l in $ls) { if ($l -match '^\s*([A-Za-z0-9_]+)\s*=\s*(.*?)\s*$') { $h[$Matches[1]] = $Matches[2] } }
+    $h
+}
+$temBase = Test-Path $base
+# o launcher mudou o teclado desde a ultima vez? (sem a base, vale a data do bindings.ini, como era antes)
+$ref = $(if ($temBase) { $base } elseif ($atual) { $bindings } else { '' })
+$launcherMudou = -not $ref -or (Get-Item $ref).LastWriteTime -lt (Get-Item $controls).LastWriteTime
+
+if ($atual -and -not $Forcar -and -not $formatoMudou -and -not $launcherMudou) {
+    # nada mudou no launcher: o arquivo fica como esta. So entra a linha que o VODKA novo exige, se faltar.
+    if ($nosso07 -and -not $temAuto -and $conheceAuto) {
+        Copy-Item $bindings "$bindings.bak" -Force
+        [IO.File]::WriteAllText($bindings, $atual.TrimEnd() + [Environment]::NewLine + 'AutoPadLayout = 1' + [Environment]::NewLine, $utf8)
+    }
+    if (-not $temBase) { [IO.File]::WriteAllLines($base, [string[]]$linhas, $utf8) }
+    return $modo
+}
+
+$final = $linhas
+if ($atual -and $temBase -and -not $Forcar -and -not $formatoMudou) {
+    # o launcher mudou alguma tecla: leva so o que mudou nele. O que foi mudado no F10 continua.
+    $novo = Read-Chaves $linhas; $velho = Read-Chaves ([IO.File]::ReadAllLines($base)); $meu = Read-Chaves ([IO.File]::ReadAllLines($bindings))
+    foreach ($k in @($novo.Keys)) { if ($meu.Contains($k) -and $velho.Contains($k) -and $novo[$k] -eq $velho[$k]) { $novo[$k] = $meu[$k] } }
+    foreach ($k in @($meu.Keys)) { if (-not $novo.Contains($k) -and -not $velho.Contains($k)) { $novo[$k] = $meu[$k] } }
+    $final = @($linhas | Where-Object { $_.StartsWith('#') }) + @($novo.Keys | ForEach-Object { "$_ = $($novo[$_])" })
+}
+if ($atual) { Copy-Item $bindings "$bindings.bak" -Force }
+[IO.File]::WriteAllLines($bindings, [string[]]$final, $utf8)
+[IO.File]::WriteAllLines($base, [string[]]$linhas, $utf8)
 return $modo

@@ -339,7 +339,7 @@ function Step-Pilula($lista) {       # marca a proxima opcao (volta para a prime
     $at = 0; for ($i = 0; $i -lt $l.Count; $i++) { if ($l[$i].IsChecked) { $at = $i + 1 } }
     $l[$at % $l.Count].IsChecked = $true
 }
-Add-Bloco 'motor' 0xE7FC 'Motor' { if ($Motor -eq 'vodka') { $ui.MotorCnf.IsChecked = $true } elseif ($ui.MotorVodka.IsEnabled) { $ui.MotorVodka.IsChecked = $true } }
+Add-Bloco 'motor' 0xE7FC 'Motor' { $ms = @($ui.MotorVodka, $ui.MotorDarling, $ui.MotorDgelo | Where-Object { $_.Visibility -eq 'Visible' -and $_.IsEnabled }); if ($ms.Count -gt 1) { $i = 0; for ($k = 0; $k -lt $ms.Count; $k++) { if ($ms[$k].IsChecked) { $i = $k } }; $ms[($i + 1) % $ms.Count].IsChecked = $true } }
 Add-Bloco 'perfil' 0xE990 'Perfil' { Step-Pilula $ui.PainelPerfil.Children; Update-Tv }
 Add-Bloco 'modo' 0xE945 'Modo de jogo' { Step-Pilula @($ui.Modo1, $ui.Modo2, $ui.Modo3); Update-Tv }
 Add-Bloco 'graficos' 0xE7F4 'Gráficos' { Show-Graficos }
@@ -370,7 +370,7 @@ function Update-Tv {
     Set-TvTexto $tv.TvJogarSub $ui.TxtJogarSub.Text
     $tv.TvJogar.IsEnabled = $ui.BtnJogar.IsEnabled
     Set-TvTexto $tv.TvAviso $(if ($ui.Aviso.Visibility -eq 'Visible') { $ui.TxtAviso.Text } else { '' })
-    Set-TvTexto $tvBl.motor.sub $(if ($Motor -eq 'vodka') { 'VODKA' } else { 'CNF' })
+    Set-TvTexto $tvBl.motor.sub (Get-NomeDoMotor $Motor)
     $tvBl.motor.btn.IsEnabled = ($Motor -eq 'vodka') -or $ui.MotorVodka.IsEnabled
     Set-TvTexto $tvBl.perfil.sub ([string]$Perfis[$cfg.perfil])
     Set-TvTexto $tvBl.modo.sub ([string](@{ 1 = 'Normal'; 2 = 'Fechar tudo'; 3 = 'Tudo, menos overlay' })[[int]$cfg.modo])
