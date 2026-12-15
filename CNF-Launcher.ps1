@@ -36,7 +36,8 @@ try {
 $VodkaDir   = 'C:\Jogos\VODKA'
 $DarlingDir = 'C:\Jogos\DARLING'
 # DGelo: VODKA compilado por nos com a correcao de memoria da placa (skuza-oss/vodka, proposta 2155). So aparece se a pasta
-# existir (botao "Instalar DGelo" para quem tem o VODKA 0.7.3). Nao atualiza sozinho: uma versao nova precisa ser compilada de novo (codigo em C:\Jogos\DGELO-codigo).
+# existir (botao "Instalar DGelo" para quem tem o VODKA 0.7.3 ou mais novo). Versoes novas saem nas Releases do launcher (tag dgelo-v...) e
+# instalam pelo painel Atualizacoes, com o mesmo atualizar-vodka.ps1 (codigo em C:\Jogos\DGELO-codigo).
 $DgeloDir   = 'C:\Jogos\DGELO'
 $NomesMotor = @{ cnf = 'CNF'; vodka = 'VODKA'; darling = 'DARLINGLUCIA'; dgelo = 'DGELO'; whiskey = 'WHISKEY' }   # cnf/whiskey: so para o historico antigo
 $MotorFile = Join-Path $DadosRaiz 'motor.txt'
@@ -67,7 +68,6 @@ $OptionsIni  = Join-Path $JogoDir 'options.ini'
 # O painel Atualizacoes segue o motor escolhido: CNF (atualizar-cnf.ps1, dados\) ou VODKA (atualizar-vodka.ps1, dados\vodka).
 $NomeUpd   = $NomesMotor[$Motor]
 $UpdScript = Join-Path $Raiz $(if ($TipoVodka) { 'atualizar-vodka.ps1' } else { 'atualizar-cnf.ps1' })   # o do VODKA tambem atualiza o Darling (-Motor darling)
-if ($Motor -eq 'dgelo') { $UpdScript = Join-Path $Raiz 'sem-atualizador-dgelo' }   # nao existe de proposito: o atualizador trocaria o DGelo pelo VODKA comum
 $UpdDados  = if ($TipoVodka) { $Dados } else { $DadosRaiz }
 $UpdStatus = Join-Path $UpdDados 'atualizacao-status.json'
 $UpdInfo   = Join-Path $UpdDados 'atualizacao-info.json'
@@ -439,7 +439,7 @@ function Format-Quando([datetime]$d) {
             <RadioButton x:Name="MotorDarling" Style="{StaticResource Pilula}" GroupName="motor" Content="DARLINGLUCIA" ToolTip="DarlingLucia (github.com/Praisser/DarlingLucia): feito a partir do larp e do VODKA, com ajustes de desempenho."/>
             <RadioButton x:Name="MotorDgelo" Style="{StaticResource Pilula}" GroupName="motor" Content="DGELO" Visibility="Collapsed" ToolTip="DGelo: o VODKA com uma correção que reaproveita a memória da placa em vez de só acumular. Experimental."/>
             <Button x:Name="BtnInstalarVodka" Style="{StaticResource Link}" Content="Instalar VODKA" VerticalAlignment="Center" Margin="2,0,0,6" Visibility="Collapsed" ToolTip="Baixa o VODKA e deixa pronto, com a pasta do jogo, os controles e os saves do CNF"/>
-            <Button x:Name="BtnInstalarDgelo" Style="{StaticResource Link}" Content="Instalar DGelo" VerticalAlignment="Center" Margin="12,0,0,6" Visibility="Collapsed" ToolTip="DGelo (experimental): o VODKA 0.7.3 com uma correção na memória da placa. Aproveita os shaders, os saves e os controles do seu VODKA."/>
+            <Button x:Name="BtnInstalarDgelo" Style="{StaticResource Link}" Content="Instalar DGelo" VerticalAlignment="Center" Margin="12,0,0,6" Visibility="Collapsed" ToolTip="DGelo (experimental): o VODKA com uma correção na memória da placa. Aproveita os shaders, os saves e os controles do seu VODKA."/>
           </StackPanel>
           <TextBlock Text="Grand Theft Auto VI" FontSize="32" FontWeight="Black"/>
           <TextBlock x:Name="TxtSubtitulo" Text="Build de Xbox Series rodando no PC" Style="{StaticResource Sub}" FontSize="13" Margin="0,0,0,12"/>
@@ -2209,7 +2209,7 @@ function Update-PainelAtualizar {
         $ui.TxtVerNovaSub.ToolTip = $(if ($i.cache) { [string]$i.cache } else { $null })
         $ui.TxtNotas.Text = ConvertFrom-Notas ([string]$i.notas)
     } else {
-        $ui.TxtVerNova.Visibility = 'Collapsed'; $ui.TxtVerNovaSub.Text = ''; $ui.TxtNotas.Text = $(if ($Motor -eq 'dgelo') { "O DGelo é o VODKA 0.7.3 com uma correção: o espaço das cópias antigas na memória da placa é reaproveitado em vez de só acumular.`n`nEle não atualiza por aqui. Quando sair um VODKA novo, a correção precisa ser encaixada e compilada de novo." } else { 'Clique em Procurar para ver as novidades.' })
+        $ui.TxtVerNova.Visibility = 'Collapsed'; $ui.TxtVerNovaSub.Text = ''; $ui.TxtNotas.Text = 'Clique em Procurar para ver as novidades.'
     }
     # Botoes que nao servem agora somem (em vez de ficarem apagados na tela).
     $podeBaixar = [bool]($e -and $e.tem_nova -and -not $e.baixado)
@@ -2233,7 +2233,6 @@ function Update-PainelAtualizar {
             $ui.TxtAtualizarStatus.Foreground = New-Brush '#E0D6EE'
             $ui.TxtAtualizarStatus.Text = $(if ($TipoVodka -and -not (Test-CnfInstalado)) { "O $NomeUpd não está instalado em $JogoDir." }
                 elseif (-not (Test-CnfInstalado)) { 'O CNF ainda não está instalado neste PC. Clique em Instalar e escolha a pasta do jogo (a que tem o game_scarlett_master.exe).' }
-                elseif ($Motor -eq 'dgelo') { 'Em uso: ' + (Get-NomeMotor) }
                 elseif (-not $e) { 'Clique em "Procurar agora" para ver se tem versão nova.' }
                 elseif ($e.baixado) { "O $NomeUpd $($e.info.nova) já está baixado e conferido. Quando quiser, clique em Instalar (com o jogo fechado)." }
                 elseif ($e.tem_nova) { "Tem versão nova: $($e.info.nova). Clique em Baixar." }
@@ -2645,7 +2644,7 @@ function Start-InstalarMotor {
     $txt = $(if ($script:novoMotor -eq 'darling') {
         "Instalar o DarlingLucia em C:\Jogos\DARLING?`n`nBaixa a versão mais nova do GitHub (Praisser/DarlingLucia, uns 12 MB) e confere o código SHA-256.`n`nEle usa a mesma pasta do jogo do VODKA e recebe uma cópia dos seus saves, controles e gráficos do VODKA. O VODKA não é mexido. Na primeira vez os shaders são compilados do zero (demora)."
     } elseif ($script:novoMotor -eq 'dgelo') {
-        "Instalar o DGelo em C:\Jogos\DGELO? (experimental)`n`nÉ o VODKA 0.7.3 com uma correção: o espaço das cópias antigas na memória da placa é reaproveitado em vez de só acumular. Baixa uns 15 MB do GitHub do launcher e confere o código SHA-256.`n`nEle aproveita os shaders já prontos do seu VODKA e recebe uma cópia dos seus saves, controles e gráficos. O VODKA não é mexido: dá para voltar quando quiser. Precisa do VODKA 0.7.3."
+        "Instalar o DGelo em C:\Jogos\DGELO? (experimental)`n`nÉ o VODKA com correções extras: a memória da placa acumula menos e entram consertos que o VODKA ainda não lançou. Baixa uns 15 MB do GitHub do launcher e confere o código SHA-256.`n`nEle aproveita os shaders já prontos do seu VODKA e recebe uma cópia dos seus saves, controles e gráficos. O VODKA não é mexido: dá para voltar quando quiser. Precisa do VODKA 0.7.3 ou mais novo."
     } else {
         "Instalar o VODKA em C:\Jogos\VODKA?`n`nBaixa a versão mais nova do GitHub (skuza-oss/vodka, uns 40 MB) e os componentes (DLSS, Direct3D 12, frame gen).`n`nEle usa a mesma pasta do jogo do CNF e recebe uma cópia dos seus saves, controles e gráficos do CNF. O CNF não é mexido."
     })
@@ -2684,8 +2683,7 @@ $ui.MotorVodka.Add_Checked({ Switch-Motor 'vodka' })
 $ui.MotorDarling.Add_Checked({ Switch-Motor 'darling' })
 $ui.MotorDgelo.Add_Checked({ Switch-Motor 'dgelo' })
 if ($Motor -eq 'dgelo') {
-    $ui.TxtUpdDescricao.Text = "O DGelo é o VODKA com uma correção na memória da placa, compilado por nós. Ele não atualiza por aqui: quando sair um VODKA novo, a correção precisa ser encaixada e compilada de novo."
-    $ui.BtnProcurar.Visibility = 'Collapsed'; $ui.ChkAutoBaixar.Visibility = 'Collapsed'
+    $ui.TxtUpdDescricao.Text = "O DGelo é o VODKA com correções na memória da placa, compilado por nós (experimental). Procura a versão nova no GitHub do launcher (Dige22/DGTA-Launcher). A instalação troca só os arquivos do programa em $($JogoDir): saves, cache, gráficos e controles continuam, e a versão atual fica guardada como backup. Atualizar o VODKA não atualiza o DGelo."
 }
 $script:lupdTimer = New-Object Windows.Threading.DispatcherTimer
 $script:lupdTimer.Interval = [TimeSpan]::FromMilliseconds(500)
@@ -2745,7 +2743,7 @@ $ui.BtnApagarAntigas.Add_Click({
     if ([Windows.MessageBox]::Show($janela, $txt, 'Apagar versões antigas', 'YesNo', 'Warning') -ne 'Yes') { return }
     Start-Atualizador 'ApagarAntigas'
 })
-$ui.BtnGithub.Add_Click({ $e = Get-UpdEstado; $u = $(if ($e -and $e.info.pagina) { [string]$e.info.pagina } elseif ($Motor -eq 'darling') { 'https://github.com/Praisser/DarlingLucia/releases' } elseif ($Motor -in 'vodka', 'dgelo') { 'https://github.com/skuza-oss/vodka/releases' } else { 'https://github.com/larpcity/larp/releases' }); if ($u -match '^https://github\.com/') { Start-Process $u } })
+$ui.BtnGithub.Add_Click({ $e = Get-UpdEstado; $u = $(if ($e -and $e.info.pagina) { [string]$e.info.pagina } elseif ($Motor -eq 'darling') { 'https://github.com/Praisser/DarlingLucia/releases' } elseif ($Motor -eq 'dgelo') { 'https://github.com/Dige22/DGTA-Launcher/releases' } elseif ($Motor -eq 'vodka') { 'https://github.com/skuza-oss/vodka/releases' } else { 'https://github.com/larpcity/larp/releases' }); if ($u -match '^https://github\.com/') { Start-Process $u } })
 $ui.ChkAutoBaixar.IsChecked = [bool]$cfg.auto_baixar
 $ui.ChkAutoBaixar.Add_Click({ $cfg.auto_baixar = [bool]$ui.ChkAutoBaixar.IsChecked; Save-Config })
 

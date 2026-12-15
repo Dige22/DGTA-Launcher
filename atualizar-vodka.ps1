@@ -20,14 +20,14 @@ param(
     # darling: o DarlingLucia, montado no mesmo formato do VODKA (bin\larp.exe = DarlingLucia.exe renomeado).
     # Ele so sai como instalador (NSIS): o instalador roda calado numa pasta temporaria, os arquivos sao copiados
     # e o desinstalador dele tira os atalhos e o registro que o instalador criou.
-    # dgelo: o VODKA 0.7.3 compilado por nos com a correcao de memoria da placa. So tem InstalarNovo: o pacote (nas Releases do
-    # launcher) traz o programa; os componentes, a cache de shaders, os saves e os controles vem do VODKA instalado.
+    # dgelo: o VODKA compilado por nos com correcoes extras. O pacote (nas Releases do launcher, tag dgelo-v...)
+    # traz so o programa: ao instalar do zero, os componentes, a cache de shaders, os saves e os controles vem do VODKA
+    # instalado; ao atualizar, ficam os que ja estao na pasta do DGelo.
     [ValidateSet('vodka', 'darling', 'dgelo')][string]$Motor = 'vodka'
 )
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $Darling = ($Motor -eq 'darling'); $Dgelo = ($Motor -eq 'dgelo')
-if ($Dgelo -and $Acao -ne 'InstalarNovo') { throw 'o DGelo nao atualiza por aqui.' }
 $Repo = if ($Darling) { 'Praisser/DarlingLucia' } elseif ($Dgelo) { 'Dige22/DGTA-Launcher' } else { 'skuza-oss/vodka' }
 $NomeMotor = if ($Darling) { 'DarlingLucia' } elseif ($Dgelo) { 'DGelo' } else { 'VODKA' }
 $ExeNome = if ($Darling) { 'DarlingLucia.exe' } elseif ($Dgelo) { 'dgelo.exe' } else { 'vodka.exe' }
@@ -76,6 +76,7 @@ function Find-Atualizacao {
     if (-not $asset) { throw "a versão $($r.tag_name) não tem o pacote do $NomeMotor." }
     $Arquivo = [string]$asset.name
     $corpo = [string]$r.body
+    $tag = ([string]$r.tag_name) -replace '^dgelo-'   # DGelo: "dgelo-v1.1" -> "v1.1"
     $sha = ''
     if ($asset.digest -match '^sha256:([0-9a-fA-F]{64})$') { $sha = $matches[1].ToUpper() }
     elseif ($corpo -match ([regex]::Escape($Arquivo) + '[^\r\n]*?([0-9A-Fa-f]{64})')) { $sha = $matches[1].ToUpper() }
@@ -96,7 +97,7 @@ function Find-Atualizacao {
     if ($corpo -match '(?i)\b0\s*%[^\r\n]{0,40}(cache|invalidat)') { $cache = 'mantém o cache (abre rápido)' }
     elseif ($corpo -match '(?i)shader cache[^\r\n]{0,40}(rebuil|re-?translat)') { $cache = 'recompila os shaders na primeira abertura' }
     return [ordered]@{
-        tag = [string]$r.tag_name; nome = [string]$r.name; publicado = [string]$r.published_at; pagina = [string]$r.html_url
+        tag = $tag; nome = [string]$r.name; publicado = [string]$r.published_at; pagina = [string]$r.html_url
         arquivo = $Arquivo; url = [string]$asset.browser_download_url; tamanho = [long]$asset.size
         sha256 = $sha; sha256_exe = ''; cache = $cache; notas = $corpo
     }
@@ -179,7 +180,7 @@ function Copy-Componentes([string]$binDest, [string]$origem) {
     }
 }
 function Copy-DoVodka([string]$stage, [string]$origem) {
-    # DGelo: e o mesmo VODKA 0.7.3 por dentro, entao usa os componentes e a cache de shaders ja prontos do VODKA deste PC.
+    # DGelo: e o VODKA por dentro, entao usa os componentes e a cache de shaders ja prontos do VODKA deste PC.
     foreach ($d in 'D3D12', 'dlss', 'streamline', 'mfg', 'fsr', 'dlss-nr-compat', 'licenses', 'scripts') {
         $o = Join-Path $origem "bin\$d"; if (Test-Path $o) { Copy-Item $o (Join-Path $stage "bin\$d") -Recurse -Force }
     }
@@ -251,7 +252,7 @@ try {
             $zip = Join-Path $PastaDown $rel.arquivo
             if (-not (Test-Path $zip)) { throw 'o arquivo baixado não foi encontrado. Baixe de novo.' }
             if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $rel.sha256) { throw 'o arquivo baixado está diferente do publicado. Baixe de novo.' }
-            $velha = Get-VerInstalada; if (-not $velha) { $velha = 'anterior' }
+            $velha = (Get-VerInstalada) -replace '\s*\(.*$'; if (-not $velha) { $velha = 'anterior' }   # DGelo: "v1.0 (VODKA 0.7.3)" -> "v1.0"
 
             # 1. extrai numa pasta temporaria e confere
             Set-Status 'rodando' 'Extraindo...' 10
@@ -267,7 +268,7 @@ try {
             $bk = Join-Path $PastaBackup $velha
             if (Test-Path $bk) { $bk = "$bk-" + (Get-Date -Format 'yyyyMMdd-HHmmss') }
             New-Item -ItemType Directory -Force (Join-Path $bk 'bin') | Out-Null
-            $itensBin = @(Get-ChildItem $src | Where-Object { $_.Name -notin $Docs } | ForEach-Object { if ($_.Name -eq $ExeNome) { 'larp.exe' } else { $_.Name } })
+            $itensBin = @(Get-ChildItem $src | Where-Object { $_.Name -notin $Docs + 'VERSAO.txt' } | ForEach-Object { if ($_.Name -eq $ExeNome) { 'larp.exe' } else { $_.Name } })
             foreach ($n in $itensBin) { $p = Join-Path $Bin $n; if (Test-Path $p) { Copy-Item $p (Join-Path $bk 'bin') -Recurse -Force } }
             # (teclado e controle: a atualizacao nao mexe neles, mas a copia fica junto por seguranca)
             foreach ($n in $Docs + 'VERSAO.txt', 'bindings.ini', 'controls.ini', 'atalhos-controle.ini') { $p = Join-Path $Pasta $n; if (Test-Path $p) { Copy-Item $p $bk -Force } }
@@ -276,6 +277,7 @@ try {
             # 3. troca os arquivos do programa
             Set-Status 'rodando' 'Instalando os arquivos novos...' 50
             foreach ($item in Get-ChildItem $src) {
+                if ($item.Name -eq 'VERSAO.txt') { continue }   # so no fim, quando tudo deu certo
                 if ($item.Name -in $Docs) { Copy-Item $item.FullName $Pasta -Force; continue }
                 $nome = if ($item.Name -eq $ExeNome) { 'larp.exe' } else { $item.Name }
                 if ($nome -in $Nossos) { continue }
@@ -292,7 +294,8 @@ try {
             }
 
             # 5. pronto
-            Set-Content (Join-Path $Pasta 'VERSAO.txt') $rel.tag -Encoding ASCII
+            $vPacote = Join-Path $src 'VERSAO.txt'
+            if ($Dgelo -and (Test-Path $vPacote)) { Copy-Item $vPacote $Pasta -Force } else { Set-Content (Join-Path $Pasta 'VERSAO.txt') $rel.tag -Encoding ASCII }
             Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
             $script:backupFeito = $null
             Remove-Item $zip, "$zip.ok" -Force -ErrorAction SilentlyContinue
@@ -386,8 +389,8 @@ try {
             # (se ja veio um bindings.ini da origem, ele fica: pode ter ajustes feitos a mao)
             if (-not (Test-Path (Join-Path $Pasta 'bindings.ini'))) { try { & (Join-Path $Pasta 'bin\controles-vodka.ps1') -Pasta $Pasta -Forcar *>&1 | Out-Null } catch {} }
             Remove-Item $zip, "$zip.ok" -Force -ErrorAction SilentlyContinue
-            if (-not $Dgelo) { try { Write-Json (Get-InfoCompleta $rel) $InfoFile } catch {} }
-            Set-Status 'ok' "$NomeMotor $($rel.tag -replace '^dgelo-') instalado! Ele usa a mesma pasta do jogo e já tem os seus saves, gráficos e controles." 100
+            try { Write-Json (Get-InfoCompleta $rel) $InfoFile } catch {}
+            Set-Status 'ok' "$NomeMotor $($rel.tag) instalado! Ele usa a mesma pasta do jogo e já tem os seus saves, gráficos e controles." 100
         }
 
         'ApagarAntigas' {
