@@ -45,6 +45,8 @@ $modoEntrada = 'auto'
 try { $modoEntrada = [string](& (Join-Path $bin 'controles-vodka.ps1') -Pasta $here | Select-Object -Last 1) } catch { Write-Warning "controles: $_" }
 # so controle: sem teclado/mouse, e os icones ficam sempre os do Xbox (no 'auto' qualquer tremida do mouse troca para os do teclado)
 if ($modoEntrada -eq 'pad') { $env:LARP_MNK = '0'; $env:LARP_PROMPTS = 'xbox' }
+# PC (teclado e mouse): icones sempre os das teclas (no 'auto' qualquer sinal de um controle troca para os do Xbox)
+if ($modoEntrada -eq 'mnk') { $env:LARP_PROMPTS = 'keys' }
 Write-Host "controles: $modoEntrada"
 
 $logs = Join-Path $here 'logs'
