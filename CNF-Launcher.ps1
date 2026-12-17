@@ -695,6 +695,7 @@ function Format-Quando([datetime]$d) {
               <CheckBox x:Name="ChkMiraR3" DockPanel.Dock="Top" Style="{StaticResource Chave}" Margin="0,-4,0,12" Content="Em primeira pessoa, mirar já na mira de perto (R3 automático)" ToolTip="Ao começar a mirar em primeira pessoa (botão direito, mira por clique ou LT do controle), aperta o R3 sozinho."/>
               <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
                 <Button x:Name="BtnTeclasPadrao" DockPanel.Dock="Right" Style="{StaticResource Seletor}" Content="Restaurar teclas padrão"/>
+                <Button x:Name="BtnTeclasVoltar" DockPanel.Dock="Right" Style="{StaticResource Seletor}" Content="Recuperar teclas antigas" Margin="0,0,8,0" ToolTip="Volta as teclas de um dia anterior, de antes de uma atualização ou do outro motor."/>
                 <TextBlock x:Name="TxtTeclasAviso" Style="{StaticResource Sub}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"/>
               </DockPanel>
               <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -1151,6 +1152,33 @@ function Get-TeclasTexto {
     if (Test-Path $ControlsEx) { return @(Get-Content $ControlsEx -Encoding UTF8) }
     return @()
 }
+function Sync-Teclas([hashtable]$Opcoes = @{ SoPuxar = $true }) {
+    # O que foi mudado no F10 -> Controls do jogo vem para o painel (e nada do painel se perde). Ver controles-vodka.ps1.
+    if (-not $TipoVodka -or -not (Test-Path (Join-Path $JogoDir 'bin'))) { return }
+    [void](& (Join-Path $Raiz 'vodka-base\controles-vodka.ps1') -Pasta $JogoDir @Opcoes)
+}
+function Read-ArquivoTeclas([string]$arq) {
+    $h = @{}
+    foreach ($l in [IO.File]::ReadAllLines($arq)) { if (($l -replace '#.*$', '') -match '^\s*([A-Za-z]+)\s*=\s*(.*?)\s*$') { $h[$matches[1]] = ((($matches[2].ToUpper() -split '\s*,\s*') | Sort-Object) -join ',') } }
+    $h
+}
+function Get-TeclasGuardadas {
+    # Teclas que da para recuperar: historico, copia de antes das atualizacoes e as dos outros motores. So as diferentes das de agora.
+    $agora = Join-Path $JogoDir 'bindings.ini'; $vistos = @{}; $ha = @{}
+    if (Test-Path $agora) { $ha = Read-ArquivoTeclas $agora; $vistos[(Get-FileHash $agora).Hash] = 1 }
+    $l = @(Get-ChildItem (Join-Path $JogoDir 'teclas-backup') -Filter '*.ini' -ErrorAction SilentlyContinue | ForEach-Object { @{ f = $_; de = '' } })
+    $l += @(Get-Item "$agora.bak" -ErrorAction SilentlyContinue | ForEach-Object { @{ f = $_; de = '' } })
+    $l += @(Get-ChildItem (Join-Path $JogoDir 'backup') -Directory -ErrorAction SilentlyContinue | ForEach-Object { $n = $_.Name; Get-Item (Join-Path $_.FullName 'bindings.ini') -ErrorAction SilentlyContinue | ForEach-Object { @{ f = $_; de = "de antes de atualizar ($n)" } } })
+    foreach ($m in @('vodka', 'darling', 'dgelo' | Where-Object { $_ -ne $Motor })) { $l += @(Get-Item (Join-Path (Get-DirMotor $m) 'bindings.ini') -ErrorAction SilentlyContinue | ForEach-Object { @{ f = $_; de = 'do ' + (Get-NomeDoMotor $m) } }) }
+    foreach ($x in ($l | Sort-Object { $_.f.LastWriteTime } -Descending)) {
+        $hash = (Get-FileHash $x.f.FullName).Hash; if ($vistos[$hash]) { continue }; $vistos[$hash] = 1
+        $h = Read-ArquivoTeclas $x.f.FullName
+        if (-not @('A', 'B', 'X', 'Y' | Where-Object { $h[$_] -and $h[$_] -ne 'NONE' }).Count) { continue }     # arquivo estragado (tudo sem tecla)
+        $n = @($h.Keys | Where-Object { $_ -notin 'AutoPadLayout', 'Prompts' -and $h[$_] -ne $ha[$_] }).Count
+        if (-not $n) { continue }
+        [pscustomobject]@{ Arquivo = $x.f.FullName; Texto = ('{0:dd/MM HH:mm}  ·  {1}' -f $x.f.LastWriteTime, $(if ($n -eq 1) { '1 diferença' } else { "$n diferenças" })) + $(if ($x.de) { '  ·  ' + $x.de } else { '' }) }
+    }
+}
 function Read-Teclas {
     $v = @{}
     foreach ($l in Get-TeclasTexto) {
@@ -1268,9 +1296,26 @@ $ui.ChkMiraR3.Add_Click({ $script:atalhos = Read-Atalhos; $script:atalhos.mira_r
 $ui.ChkLbRb.Add_Click({ $script:atalhos.segurar_lb_rb = $(if ($ui.ChkLbRb.IsChecked) { '1' } else { '0' }); Save-Atalhos $script:atalhos; Update-Atalhos })
 $ui.ChkInverter.Add_Click({ Set-Tecla 'invert_y' $(if ($ui.ChkInverter.IsChecked) { '1' } else { '0' }); $ui.TxtTeclasAviso.Text = 'Salvo.' })
 $ui.BtnTeclasPadrao.Add_Click({
-    if (Test-Path $ControlsIni) { Copy-Item $ControlsIni "$ControlsIni.bak" -Force; Remove-Item $ControlsIni -Force }
+    $script:capturando = $null
+    try { Sync-Teclas @{ Padrao = $true }; $m = 'Teclas padrão restauradas. Para voltar às suas: "Recuperar teclas antigas".' } catch { $m = 'Não consegui restaurar: ' + $_.Exception.Message }
+    Update-Teclas; $ui.TxtTeclasAviso.Text = $m
+})
+$ui.BtnTeclasVoltar.Add_Click({
+    param($s)
     $script:capturando = $null; Update-Teclas
-    $ui.TxtTeclasAviso.Text = 'Teclas padrão restauradas (cópia das suas em controls.ini.bak).'
+    $lista = @(try { Get-TeclasGuardadas | Select-Object -First 12 } catch {})
+    if (-not $lista.Count) { $ui.TxtTeclasAviso.Text = 'Não há teclas guardadas diferentes das de agora.'; return }
+    $cm = New-Object Windows.Controls.ContextMenu
+    foreach ($x in $lista) {
+        $mi = New-Object Windows.Controls.MenuItem; $mi.Header = $x.Texto; $mi.Tag = $x.Arquivo
+        $mi.Add_Click({
+            param($s)
+            try { Sync-Teclas @{ Usar = [string]$s.Tag }; $m = "Teclas de $(([string]$s.Header).Substring(0, 11)) de volta." } catch { $m = 'Não consegui recuperar: ' + $_.Exception.Message }
+            Update-Teclas; $ui.TxtTeclasAviso.Text = $m
+        })
+        [void]$cm.Items.Add($mi)
+    }
+    $s.ContextMenu = $cm; $cm.PlacementTarget = $s; $cm.Placement = 'Top'; $cm.IsOpen = $true
 })
 $janela.Add_PreviewKeyDown({
     param($s, $e)
@@ -1289,6 +1334,7 @@ $janela.Add_PreviewMouseDown({
     if ($nome) { $e.Handled = $true; Set-Captura $nome }
 })
 function Show-Controles {
+    try { Sync-Teclas } catch {}
     $script:atalhos = Read-Atalhos
     foreach ($r in $ui.PainelToques.Children) { $r.IsChecked = ([int]$r.Tag -eq [int]$script:atalhos.toques) }
     $ui.ChkLbRb.IsChecked = ($script:atalhos.segurar_lb_rb -ne '0')
@@ -1624,6 +1670,7 @@ $ui.BtnJogar.Add_Click({
     Update-Tela
     $argumentos = '--jogo "{0}" --dados "{1}" --perfil {2} --modo {3} --lembrete {4} --controle {5} --reabrir "{6}"' -f `
         $JogoDir, $Dados, $cfg.perfil, $modo, [int]$cfg.lembrete, $(if ($cfg.controle -or $script:atalhos.mira_clique -eq '1' -or $script:atalhos.mira_r3_1p -eq '1' -or $joy) { 1 } else { 0 }), $(if ($cfg.reabrir) { $Vbs } else { '' })
+    try { Sync-Teclas } catch {}
     try { [void](Repair-TeclaMira) } catch {}
     # VODKA: o tradutor de teclas (controles-vodka.ps1) so ia para a pasta do jogo ao instalar o VODKA; leva a versao do launcher
     if ($TipoVodka) { try { $cvNovo = Join-Path $Raiz 'vodka-base\controles-vodka.ps1'; $cvJogo = Join-Path $JogoDir 'bin\controles-vodka.ps1'; if ((Test-Path $cvNovo) -and (Test-Path (Split-Path $cvJogo)) -and -not ((Test-Path $cvJogo) -and (Get-FileHash $cvNovo).Hash -eq (Get-FileHash $cvJogo).Hash)) { Copy-Item $cvNovo $cvJogo -Force } } catch {} }
