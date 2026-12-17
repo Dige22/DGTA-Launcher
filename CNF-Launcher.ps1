@@ -1767,6 +1767,15 @@ if ($TipoVodka) {
             op = [ordered]@{ '30%' = 'Bem perto'; '50%' = 'Perto'; '70%' = 'Médio'; 'default' = 'Do jogo' } }
     )
 }
+# So no DGelo 1.4+ (o pacote dele traz a pasta rt-off): desligar o ray tracing. No VODKA e nos DGelo mais antigos a imagem quebra.
+if ($Motor -eq 'dgelo' -and (Test-Path (Join-Path $JogoDir 'bin\shader-replace\rt-off'))) {
+    $iRt = [array]::FindIndex([object[]]$Graficos, [Predicate[object]] { param($x) $x.chave -eq 'ray_tracing' })
+    $Graficos[$iRt].nome = 'Sombras do ray tracing'
+    $Graficos[$iRt].dica = 'Muda as sombras com ray tracing: mais alto fica mais bonito, mas pesa bastante no FPS. Só vale com o ray tracing ligado.'
+    $rtLiga = @{ chave = 'rt_hardware'; arq = 'o'; vazio = '1'; nome = 'Ray tracing'; dica = 'Ligado é o normal. Desligado (experimental) usa uma luz mais simples e libera memória da placa: sombras e reflexos ficam piores, e vidros e fumaça podem ficar claros demais. Vale quando o jogo abrir de novo.'
+        op = [ordered]@{ '1' = 'Ligado'; '0' = 'Desligado' } }
+    $Graficos = @($Graficos[0..($iRt - 1)]) + $rtLiga + @($Graficos[$iRt..($Graficos.Count - 1)])
+}
 # So no VODKA 0.7.3+, e so com o arquivo do DLSS 5 instalado (bin\dlss-nr-compat para RTX 20/30/40, bin\dlss para RTX 50): DLSS 5, experimental
 if ($Motor -in 'vodka', 'dgelo' -and ((Test-Path (Join-Path $JogoDir 'bin\dlss-nr-compat\nvngx_dlssnr.dll')) -or (Test-Path (Join-Path $JogoDir 'bin\dlss\nvngx_dlssnr.dll')))) {
     $iNr = [array]::FindIndex([object[]]$Graficos, [Predicate[object]] { param($x) $x.chave -eq 'upscaler_mode' }) + 1
@@ -2035,7 +2044,7 @@ function Update-Graficos {
     try {
         foreach ($g in @($Graficos) + @($GrafExtras)) {
             $v = (Get-Grafico $g.chave $g.arq).ToLower()
-            if (($g.extra -or $g.vazio) -and -not $v) { $v = 'default' }
+            if (-not $v) { $v = $(if ($g.vazio) { $g.vazio } elseif ($g.extra) { 'default' } else { '' }) }
             if ($g.igual -and $g.igual.ContainsKey($v)) { $v = $g.igual[$v] }
             foreach ($r in $script:grafPilulas[$g.chave]) { $r.IsChecked = ($r.Tag.valor -eq $v) }
         }
