@@ -102,7 +102,8 @@ public static class PadF7 {
 // e teclado, e o jogo ve o controle parado (pedido "DGTA_PadBloqueio" para a xinput1_4.dll do DGTA em bin\).
 //   stick esquerdo = ponteiro    stick direito = olhar em volta (segura o botao direito)    A = clique (segurar = arrastar)
 //   B = Esc (voltar)    X = Delete (remover)    Y = Enter (colocar)    LB / RB = girar (roda do mouse)
-//   LT segurado = Shift (subir/descer, giro fino)    D-pad = setas (trocar modelo)    View = desfazer    Menu = refazer
+//   A segurado + stick direito: para os lados gira a peca, para cima/baixo sobe/desce
+//   LT segurado = Shift (giro fino de 1 grau)    D-pad = setas (trocar modelo)    View = desfazer    Menu = refazer
 //   L3 + R3 segurados = fechar o editor (o ajudante aperta a tecla do editor)
 public static class EditorCasa {
     [DllImport("user32.dll")] static extern void mouse_event(uint f, int dx, int dy, int data, UIntPtr extra);
@@ -111,7 +112,7 @@ public static class EditorCasa {
     const ushort UP = 0x0001, DOWN = 0x0002, LEFT = 0x0004, RIGHT = 0x0008, START = 0x0010, BACK = 0x0020, L3 = 0x0040, R3 = 0x0080,
         LB = 0x0100, RB = 0x0200, A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
     static IntPtr bloqueio;
-    static ushort antes; static bool esq, dir, shift; static double rx, ry;
+    static ushort antes; static bool esq, dir, shift; static double rx, ry, giroAc;
     static ulong rodaEm, l3r3Desde, ultimo; static bool l3r3Feito;
     public static bool PedeFechar;
     public static bool AbrirBloqueio() {
@@ -137,7 +138,7 @@ public static class EditorCasa {
         if (esq) { mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero); esq = false; }
         if (dir) { mouse_event(0x0010, 0, 0, 0, UIntPtr.Zero); dir = false; }
         if (shift) { PadF7.KeyUp(0x10); shift = false; }
-        Bloquear(false); antes = 0; ultimo = 0; l3r3Desde = 0; l3r3Feito = false; PedeFechar = false;
+        Bloquear(false); antes = 0; ultimo = 0; l3r3Desde = 0; l3r3Feito = false; PedeFechar = false; giroAc = 0;
     }
     // naJanela = o jogo esta na frente (fora dele o controle nao mexe no mouse do Windows)
     public static void Passo(bool naJanela) {
@@ -149,19 +150,32 @@ public static class EditorCasa {
         // ponteiro (stick esquerdo) e olhar em volta (stick direito, com o botao direito segurado)
         double vx = Eixo(g.sThumbLX, 7849), vy = Eixo(g.sThumbLY, 7849);
         double ox = Eixo(g.sThumbRX, 8689), oy = Eixo(g.sThumbRY, 8689);
-        bool olhar = ox != 0 || oy != 0;
+        // Arrastando (A segurado): stick direito para os lados gira a peca (roda do mouse, mais rapido quanto mais
+        // inclinado) e para cima/baixo sobe/desce (Shift + mouse na vertical, como no teclado). Sem arrastar: olhar.
+        bool arrasta = esq;
+        double giro = arrasta && Math.Abs(ox) >= Math.Abs(oy) ? ox : 0;
+        double sobe = arrasta && Math.Abs(oy) > Math.Abs(ox) ? oy : 0;
+        bool olhar = !arrasta && (ox != 0 || oy != 0);
         if (olhar && !dir) { mouse_event(0x0008, 0, 0, 0, UIntPtr.Zero); dir = true; }
         if (!olhar && dir) { mouse_event(0x0010, 0, 0, 0, UIntPtr.Zero); dir = false; }
-        rx += (vx * 1500 + ox * 900) * dt / 1000; ry -= (vy * 1500 + oy * 700) * dt / 1000;
+        rx += (vx * 1500 + (olhar ? ox * 900 : 0)) * dt / 1000;
+        ry -= (vy * 1500 + (olhar ? oy * 700 : sobe * 450)) * dt / 1000;
         int mx = (int)rx, my = (int)ry; rx -= mx; ry -= my;
+        // LT segurado = Shift (giro fino de 1 grau); subir/descer arrastando tambem segura o Shift
+        bool lt = g.bLeftTrigger > 60;
+        bool querShift = lt || sobe != 0;
+        if (querShift && !shift) { PadF7.KeyDown(0x10); shift = true; }
+        if (!querShift && shift) { PadF7.KeyUp(0x10); shift = false; }
         if (mx != 0 || my != 0) mouse_event(0x0001, mx, my, 0, UIntPtr.Zero);
+        if (giro == 0) giroAc = 0;
+        else {
+            giroAc += giro * 16 * dt / 1000;     // ate 16 passos por segundo (80 graus/s; com LT, 16 graus/s)
+            while (giroAc >= 1) { mouse_event(0x0800, 0, 0, -120, UIntPtr.Zero); giroAc -= 1; }
+            while (giroAc <= -1) { mouse_event(0x0800, 0, 0, 120, UIntPtr.Zero); giroAc += 1; }
+        }
         // A = botao esquerdo (segue o botao: segurar arrasta)
         if (Apertou(b, A)) { mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero); esq = true; }
         if (Soltou(b, A) && esq) { mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero); esq = false; }
-        // LT segurado = Shift
-        bool lt = g.bLeftTrigger > 60;
-        if (lt && !shift) { PadF7.KeyDown(0x10); shift = true; }
-        if (!lt && shift) { PadF7.KeyUp(0x10); shift = false; }
         if (Apertou(b, B)) Tecla(0x1B);
         if (Apertou(b, X)) Tecla(0x2E);
         if (Apertou(b, Y)) Tecla(0x0D);
@@ -171,10 +185,10 @@ public static class EditorCasa {
         if (Apertou(b, DOWN)) Tecla(0x28);
         if (Apertou(b, BACK)) Combo(0x11, (byte)'Z');
         if (Apertou(b, START)) Combo(0x11, (byte)'Y');
-        // LB / RB = roda do mouse (girar 15 graus; com LT, 5 graus). Segurando, repete.
+        // LB / RB = roda do mouse (girar 5 graus; com LT, 1 grau, no Homestead traduzido). Segurando, repete.
         int roda = ((b & LB) != 0 ? 1 : 0) - ((b & RB) != 0 ? 1 : 0);
         if (roda == 0) rodaEm = 0;
-        else if (rodaEm == 0 || agora >= rodaEm) { mouse_event(0x0800, 0, 0, 120 * roda, UIntPtr.Zero); rodaEm = agora + (ulong)(rodaEm == 0 ? 400 : 150); }
+        else if (rodaEm == 0 || agora >= rodaEm) { mouse_event(0x0800, 0, 0, 120 * roda, UIntPtr.Zero); rodaEm = agora + (ulong)(rodaEm == 0 ? 350 : 80); }
         // L3 + R3 segurados por 1,5 s = fechar o editor
         if ((b & (L3 | R3)) == (L3 | R3)) {
             if (l3r3Desde == 0) l3r3Desde = agora;

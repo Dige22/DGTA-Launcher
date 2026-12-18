@@ -1,6 +1,6 @@
 # Instala o pacote "Imoveis" no motor em uso (chamado pelo mods.ps1, numa janela propria):
 #   Homestead (comprar casa, mobiliar, adotar pet)  +  Wardrobe Studio (trocar de roupa no guarda-roupa)
-#   + ViceHook.dll (carregador que o Wardrobe Studio pede).
+#   + ViceHook.dll (carregador que o Wardrobe Studio pede). No fim traduz o Homestead (mods-ptbr\aplicar-homestead-ptbr.ps1).
 # Tudo vai para <motor>\bin\mods e so carrega com a chave de mods ligada (options.ini: mods = 1). O Wardrobe Studio
 # tambem poe a pasta pack\wardrobe000 na pasta do jogo: ela fica parada sem o mod ligado.
 # Baixa so dos sites oficiais e confere cada arquivo pelo SHA-256 desta versao. Antes, guarda uma copia dos saves.
@@ -105,6 +105,10 @@ try {
         if ($LASTEXITCODE) { throw "o instalador do Wardrobe Studio parou (codigo $LASTEXITCODE). O que ele fez esta em $ws\Install.log" }
         if (-not (Test-Path (Join-Path $Mods 'WardrobeStudio-setup-state.json'))) { throw "o Wardrobe Studio nao terminou. Veja $ws\Install.log" }
     }
+
+    # Homestead em portugues e com giro fino (so na versao analisada; outra versao fica em ingles)
+    Write-Host 'Traduzindo o Homestead para portugues...'
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Raiz 'mods-ptbr\aplicar-homestead-ptbr.ps1') -Pasta $Pasta
 
     Write-Host ''
     Write-Host 'Imoveis instalado.' -ForegroundColor Green

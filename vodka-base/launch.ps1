@@ -38,8 +38,9 @@ $env:LARP_FSR_PATH = Join-Path $bin 'fsr'
 $env:LARP_STREAMLINE_DIR = Join-Path $bin 'streamline'
 $env:LARP_MFG_UNLOCKER = Join-Path $bin 'mfg\MFGUnlocker.dll'
 $env:LARP_PROMPTS = 'auto'
-# Correcao do clima (chuva e estacoes que ficam presas nesta versao do jogo), experimental: botao no painel Graficos do launcher
-if ($opt['weather_fix'] -eq '1') { $env:LARP_WEATHER_FIX = '1' }
+# Correcao do clima (experimental, botao no painel Graficos): o tempo e as estacoes voltam a mudar (LARP_WEATHER_FIX). Sozinha ela molha chao e carros sem a
+# chuva cair; por isso liga junto a correcao da chuva (LARP_RAIN_FIX), que faz chover de verdade nesses climas.
+if ($opt['weather_fix'] -eq '1') { $env:LARP_WEATHER_FIX = '1'; $env:LARP_RAIN_FIX = '1' }
 # Ray tracing desligado (botao no painel Graficos): so no DGelo 1.4+, que traz a luz substituta (pasta rt-off). Nos outros a imagem quebraria.
 if ($opt['rt_hardware'] -eq '0' -and (Test-Path (Join-Path $bin 'shader-replace\rt-off'))) { $env:LARP_RT = 'off' }
 # Mods da pasta bin\mods (ex.: Homestead): so com "mods = 1" (chave na janela Mods do launcher). Sem isso o jogo abre sem nenhum mod.
@@ -65,7 +66,7 @@ $args_ += '--'
 if (-not $Intro) { $args_ += '-skipToIIS' }
 Write-Host "VODKA $((Get-Content (Join-Path $here 'VERSAO.txt') -TotalCount 1)) - github.com/skuza-oss/vodka"
 Write-Host "game: $title, as an Xbox Series $(if ($SeriesS) { 'S' } else { 'X' })"
-Write-Host "options.ini: $($opt['frame_rate']) frames a second, stream budget $($opt['stream_budget']), weather fix $($opt['weather_fix']), mods $(if ($opt['mods'] -eq '1') { 'on' } else { 'off' })"
+Write-Host "options.ini: $($opt['frame_rate']) frames a second, stream budget $($opt['stream_budget']), weather + rain fix $($opt['weather_fix']), mods $(if ($opt['mods'] -eq '1') { 'on' } else { 'off' })"
 $p = Start-Process -FilePath (Join-Path $bin 'larp.exe') -ArgumentList $args_ -NoNewWindow -PassThru `
     -RedirectStandardOutput $log -RedirectStandardError "$log.err"
 $null = $p.Handle

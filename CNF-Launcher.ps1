@@ -1764,8 +1764,8 @@ $Graficos = @(
         op = [ordered]@{ 'off' = 'Desligado'; 'on' = 'Ligado' } }
     @{ chave = 'frame_rate'; arq = 'o'; nome = 'Limite de FPS'; dica = 'O máximo que o jogo tenta alcançar (30 é o do próprio jogo).'
         op = [ordered]@{ '30' = '30'; '40' = '40'; '60' = '60' } }
-    @{ chave = 'weather_fix'; arq = 'o'; vazio = '0'; nome = 'Correção do clima'; dica = 'Experimental. Nesta versão do jogo o clima fica preso e quase não chove; isto faz o tempo e as estações andarem de novo. Pode mostrar gotas no carro em dia de sol. Vale quando o jogo abrir de novo.'
-        op = [ordered]@{ '0' = 'Desligada'; '1' = 'Ligada' } }
+    @{ chave = 'weather_fix'; arq = 'o'; vazio = '0'; nome = 'Clima e chuva'; dica = 'Experimental. Nesta versão do jogo o clima fica preso e quase não chove. Isto faz o tempo e as estações andarem de novo e liga junto a correção da chuva, para a chuva cair de verdade quando o tempo fecha. Vale quando o jogo abrir de novo.'
+        op = [ordered]@{ '0' = 'Desligado'; '1' = 'Ligado' } }
     @{ chave = 'stream_budget'; arq = 'o'; nome = 'Memória da placa (VRAM)'; dica = 'Quanto dos 6 GB da placa o jogo usa para texturas e cenário. Menos = menos travadas longas e crash; baixo demais, as texturas demoram a carregar ou piscam. 3,3 GB foi o que ficou melhor.'
         op = [ordered]@{ '2500' = '2,5 GB'; '3000' = '3 GB'; '3300' = '3,3 GB'; '3600' = '3,6 GB'; 'default' = 'Do jogo (~4 GB)' } }
 )

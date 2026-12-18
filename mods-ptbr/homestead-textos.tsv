@@ -1,0 +1,151 @@
+# Traducao do Homestead 0.2.0-rc.16 para portugues (vira o homestead-ptbr.patch, aplicado pelo aplicar-homestead-ptbr.ps1).
+# Coluna 1: texto em ingles exatamente como esta no homestead.dll. Coluna 2: traducao.
+# Textos de registro (homestead.log), palavras que o mod grava nos saves e palavras que o codigo compara
+# (Pets, Parking, Vehicles, Name, nomes de moveis e categorias de roupa) ficam em ingles de proposito.
+    Adopt a pet	    Adotar um pet
+    Pets	    Pets
+    Rename	    Renomear
++ Add furniture	+ Adicionar móveis
+Add furniture	Adicionar móveis
+Adopt	Adotar
+Adopt a pet	Adotar um pet
+All	Todos
+All homes	Todas as casas
+Appliances	Eletro
+Applies to automatic gates and garages at this home.	Vale para os portões e garagens automáticos desta casa.
+Approach the door to enter your new home.	Vá até a porta para entrar na sua casa nova.
+Art	Arte
+Assigned to this home	Mora nesta casa
+Back	Voltar
+Beds	Camas
+Browse listings	Ver imóveis à venda
+Buy home	Comprar casa
+Cancel	Cancelar
+Catalogue order	Ordem do catálogo
+Cats	Gatos
+Change filter	Mudar filtro
+Check your balance. The guide covers a stopped purchase.	Confira seu dinheiro. O guia explica o que fazer se a compra parou.
+Checking	Conferindo
+Checking replacement	Conferindo a troca
+Choose a coat	Escolha a pelagem
+Choose a companion for this home.	Escolha um companheiro para esta casa.
+Choose a home to preview its price.	Escolha uma casa para ver o preço.
+Choose a piece to select it in the room	Escolha uma peça para selecioná-la no cômodo
+Choose how much each arrow adds or subtracts.	Escolha quanto cada seta soma ou tira.
+Claim keys	Pegar as chaves
+Claim this home	Pegar esta casa
+Clear the fixed price for this home.	Tirar o preço fixo desta casa.
+Cleared saved move	Mudança salva apagada
+Click the key and type A-Z or 0-9. Default is H.	Clique na tecla e digite A-Z ou 0-9. O padrão é H.
+Collect your keys	Pegue suas chaves
+Could not reach this entrance. Returned to your starting point.	Não deu para chegar nesta entrada. Você voltou ao ponto de partida.
+Couldn't verify this vehicle. Parking unchanged.	Não deu para conferir este veículo. A vaga não mudou.
+Creating preview	Criando prévia
+D-pad   Browse      X   Tabs      A   Select	Direcional   Navegar      X   Abas      A   Escolher
+Decor	Decoração
+Dogs	Cães
+Done	Pronto
+Drag to move   ·   Shift + drag to lift   ·   Wheel to turn	Arraste para mover   ·   Shift + arrastar sobe   ·   Rodinha gira
+Enter a number.	Digite um número.
+Entrance distance	Distância da entrada
+Fixed price	Preço fixo
+For sale	À venda
+Furniture & décor	Móveis e decoração
+Garage	Garagem
+Garage opening distance	Distância para abrir a garagem
+Gate opening distance	Distância para abrir o portão
+H    Place a bowl or bed at home. Furniture is optional.	H    Coloque um pote ou caminha em casa. Os móveis são opcionais.
+Hide shelf	Esconder estante
+Highest price	Maior preço
+Hold RMB to look   ·   Ctrl + Z undo   ·   Ctrl + Y redo	Segure o botão direito para olhar   ·   Ctrl + Z desfaz   ·   Ctrl + Y refaz
+Home	Casa
+Home editor	Editor da casa
+Home editor key	Tecla do editor da casa
+Hover a card and press ← → for variants   ·   Click to preview   ·   Scroll for more	Passe sobre um card e use ← → para variações   ·   Clique para ver   ·   Role para mais
+In budget	Cabe no bolso
+Lighting	Luzes
+Listings	À venda
+Lowest price	Menor preço
+Marker removed.	Marcador removido.
+Maximum reached.	Chegou no máximo.
+Move here	Mudar para cá
+Move saved	Mudança salva
+My homes	Minhas casas
+My pieces	Minhas peças
+Name  A–Z	Nome  A–Z
+No homes match this filter.	Nenhuma casa com esse filtro.
+No pets live here yet.	Nenhum pet mora aqui ainda.
+No support detected	Nenhum apoio embaixo
+Object removed	Objeto removido
+Ok	OK
+On surface	Na superfície
+Opening Homestead	Abrindo o Homestead
+Original retained, preview removed	Original mantido, prévia removida
+Owned	Sua
+Owned clothing	Roupas que você tem
+Ownership ended, clearing move	A casa não é mais sua, apagando a mudança
+Paid in full with Homestead credit.	Pago inteiro com crédito do Homestead.
+Park in the driveway to keep your car here.	Estacione na entrada para deixar seu carro aqui.
+Pet cleanup delayed. Try again when safe.	A limpeza do pet atrasou. Tente de novo quando estiver seguro.
+Pets	Pets
+Pick a piece	Escolha uma peça
+Pinned	Fixado
+Place	Colocar
+Preview created	Prévia criada
+Preview ready	Prévia pronta
+Price	Preço
+Price multiplier	Multiplicador de preço
+Processing purchase…	Processando a compra…
+Processing…	Processando…
+Property	Imóvel
+Property settings	Opções do imóvel
+Purchasing unavailable. Return to free roam and try again.	Compra indisponível. Volte ao modo livre e tente de novo.
+Quick warp	Ir direto
+Redo	Refazer
+Remaining	Falta
+Remove	Remover
+Replaying saved move	Refazendo a mudança salva
+Reset all	Voltar tudo ao padrão
+Reset ranges	Voltar distâncias ao padrão
+Restore layout	Restaurar arrumação
+Restore original layout?	Restaurar a arrumação original?
+Restored original	Original restaurado
+Resume	Continuar
+Retrying automatically. Keep the game open.	Tentando de novo sozinho. Deixe o jogo aberto.
+Sale credit	Crédito na venda
+Save before leaving Settings. Leaving discards your changes.	Salve antes de sair das Configurações. Sair descarta as mudanças.
+Save name	Salvar nome
+Save your game manually to keep your progress.	Salve o jogo manualmente para não perder o progresso.
+Saved	Salvo
+Saved settings	Configurações salvas
+Saving…	Salvando…
+Seating	Assentos
+Sell home	Vender casa
+Sell this home?	Vender esta casa?
+Settings	Configurações
+Shift lift   ·   Wheel turn   ·   ← → style	Shift sobe   ·   Rodinha gira   ·   ← → estilo
+Show on map	Mostrar no mapa
+Space reserved for your personal vehicle.	Vaga reservada para o seu veículo pessoal.
+Step outside and open the editor near your entrance.	Saia e abra o editor perto da sua entrada.
+Storage	Armários
+Tables	Mesas
+This space is reserved. Park in another space to save this car.	Esta vaga é reservada. Estacione em outra para guardar este carro.
+Type 0 to 1 or step by 0.05. Applies to the price you paid.	Digite de 0 a 1 ou ande de 0,05 em 0,05. Vale sobre o preço que você pagou.
+Type 0 to 100 or step by 0.1. Zero makes all homes free.	Digite de 0 a 100 ou ande de 0,1 em 0,1. Zero deixa todas as casas de graça.
+Type dollars or use the arrows. A fixed price replaces the multiplier.	Digite os dólares ou use as setas. O preço fixo substitui o multiplicador.
+Type up to 16 characters or use  ←  →  for suggestions.	Digite até 16 letras ou use  ←  →  para sugestões.
+Unassigned. Choose a new home for your pet.	Sem casa. Escolha uma casa nova para o seu pet.
+Unavailable	Indisponível
+Undo	Desfazer
+Unsaved	Não salvo
+Unsaved changes	Mudanças não salvas
+Use a number with up to two decimal places.	Use um número com até duas casas decimais.
+Use multiplier	Usar multiplicador
+Use up to two decimal places.	Use até duas casas decimais.
+Visit your home in free roam to meet your pet.	Visite sua casa no modo livre para conhecer seu pet.
+Your changes are saved on this device.	Suas mudanças ficam salvas neste PC.
+Your personal vehicle is back in its space.	Seu veículo pessoal voltou para a vaga.
+↑ ↓ ← →   Browse      Tab   Switch tabs      Enter   Select	↑ ↓ ← →   Navegar      Tab   Trocar aba      Enter   Escolher
++15°	+5°
+-15°	-5°
+−15°	−5°

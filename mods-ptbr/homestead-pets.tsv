@@ -1,0 +1,119 @@
+# Nomes de grupo e pelagem dos pets do Homestead em portugues (colunas 4 e 5 do Homestead\coats.tsv).
+# Aplicado pelo aplicar-homestead-ptbr.ps1. Racas com nome proprio (e Labrador, que o mod usa por dentro) ficam como estao.
+Fancy dress	Fantasia
+Longhair	Pelo longo
+Medium hair	Pelo médio
+Rescue cat	Gato resgatado
+Shorthair	Pelo curto
+Apricot	Damasco
+Apricot tabby	Rajado damasco
+Ash	Cinza
+Bandana	Bandana
+Black	Preto
+Black and rust	Preto e ferrugem
+Black and silver	Preto e prata
+Black and tan	Preto e caramelo
+Black and white	Preto e branco
+Black harness	Peitoral preto
+Black long	Preto longo
+Black medium	Preto médio
+Black saddle	Sela preta
+Black short	Preto curto
+Black with blue collar	Preto com coleira azul
+Black with chain	Preto com corrente
+Black with orange collar	Preto com coleira laranja
+Black with red collar	Preto com coleira vermelha
+Blue collar	Coleira azul
+Blue harness	Peitoral azul
+Blue leopard	Leopardo azul
+Blue merle	Merle azul
+Bonnet	Touca
+Bowl cut	Corte tigela
+Brindle	Tigrado
+Brown tabby	Rajado marrom
+Calico	Tricolor (calico)
+Candy cane	Bengala doce
+Charcoal	Carvão
+Charcoal with collar	Carvão com coleira
+Chocolate	Chocolate
+Chocolate with collar	Chocolate com coleira
+Cinnamon	Canela
+Cowboy	Caubói
+Cream	Creme
+Dark brindle	Tigrado escuro
+Dark brown	Marrom escuro
+Dark collar	Coleira escura
+Dark mask	Máscara escura
+Fawn	Fulvo
+Fawn and white	Fulvo e branco
+Ginger	Ruivo
+Ginger tabby	Rajado ruivo
+Gold long	Dourado longo
+Gold medium	Dourado médio
+Gold short	Dourado curto
+Gold with collar	Dourado com coleira
+Golden rosettes	Rosetas douradas
+Green collar	Coleira verde
+Green harness	Peitoral verde
+Lime collar	Coleira verde-limão
+Long with collar	Longo com coleira
+Merle	Merle
+Merle with collar	Merle com coleira
+Merle with harness	Merle com peitoral
+Mint harness	Peitoral verde-menta
+Orange collar	Coleira laranja
+Orange harness	Peitoral laranja
+Peaked cap	Quepe
+Pearl	Pérola
+Piebald	Malhado
+Pied	Malhado
+Pied with collar	Malhado com coleira
+Pink collar	Coleira rosa
+Pink harness	Peitoral rosa
+Purple collar	Coleira roxa
+Rainbow	Arco-íris
+Red and rust	Vermelho e ferrugem
+Red and white	Vermelho e branco
+Red collar	Coleira vermelha
+Red harness	Peitoral vermelho
+Red leopard	Leopardo vermelho
+Red patches	Manchas vermelhas
+Red with collar	Vermelho com coleira
+Sable	Zibelina
+Salon pink	Rosa de salão
+Sand spots	Manchas de areia
+Sandy	Areia
+Seal point	Siamês (seal point)
+Silver classic tabby	Rajado clássico prata
+Silver leopard	Leopardo prata
+Silver long	Prata longo
+Silver medium	Prata médio
+Silver short	Prata curto
+Silver spots	Manchas prata
+Silver with blue collar	Prata com coleira azul
+Silver with collar	Prata com coleira
+Silver with green collar	Prata com coleira verde
+Silver with red collar	Prata com coleira vermelha
+Slate	Ardósia
+Smoke	Fumaça
+Space suit	Traje espacial
+Stars and stripes	Estrelas e listras
+Tan collar	Coleira caramelo
+Tan long	Caramelo longo
+Tan medium	Caramelo médio
+Tan short	Caramelo curto
+Teal collar	Coleira azul-petróleo
+Teal harness	Peitoral azul-petróleo
+Tortoiseshell	Escaminha
+Tricolour	Tricolor
+Tricolour with collar	Tricolor com coleira
+Uniform	Uniforme
+White	Branco
+Yellow	Amarelo
+Yellow harness	Peitoral amarelo
+German Shepherd	Pastor-alemão
+Australian Shepherd	Pastor-australiano
+Belgian Malinois	Pastor-belga Malinois
+French Bulldog	Buldogue francês
+Maltese	Maltês
+Standard Poodle	Poodle
