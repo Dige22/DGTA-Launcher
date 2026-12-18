@@ -6,6 +6,10 @@
 // O pedido vem pela memoria compartilhada "DGTA_PadExtra": um inteiro de 64 bits com o
 // GetTickCount64() ate quando o R3 deve ficar apertado. Sem o ajudante, nada muda.
 //
+// Segundo pedido, "DGTA_PadBloqueio" (mesmo formato): ate esse tick o jogo ve o controle parado (nenhum
+// botao, sticks no centro). O ajudante usa enquanto o editor de casa do Homestead esta aberto e o controle
+// faz o papel de mouse e teclado; ele renova o prazo a cada volta, entao se o ajudante parar o bloqueio acaba sozinho.
+//
 // Compilar: compilar-xinput.ps1 (usa o Visual Studio Build Tools).
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -29,6 +33,8 @@ static PFN_GetKeystroke pGetKeystroke;
 static PFN_GetAudio pGetAudio;
 static volatile LONG64 *extra;   // GetTickCount64 ate quando segurar o R3
 static ULONGLONG proximaTentativa;
+static volatile LONG64 *bloqueio;   // GetTickCount64 ate quando o jogo ve o controle parado
+static ULONGLONG proximaBloqueio;
 
 static void Carregar(void) {
     if (real) return;
@@ -62,10 +68,29 @@ static BOOL R3Pedido(void) {
     return (ULONGLONG)*extra > agora;
 }
 
+static BOOL Bloqueado(void) {
+    ULONGLONG agora = GetTickCount64();
+    if (!bloqueio) {
+        if (agora < proximaBloqueio) return FALSE;
+        proximaBloqueio = agora + 1000;
+        HANDLE m = OpenFileMappingW(FILE_MAP_READ, FALSE, L"DGTA_PadBloqueio");
+        if (!m) return FALSE;
+        bloqueio = (volatile LONG64 *)MapViewOfFile(m, FILE_MAP_READ, 0, 0, sizeof(LONG64));
+        if (!bloqueio) { CloseHandle(m); return FALSE; }
+    }
+    return (ULONGLONG)*bloqueio > agora;
+}
+
 DWORD WINAPI Proxy_GetState(DWORD user, XINPUT_STATE *st) {
     Carregar();
     if (!pGetState) return ERROR_DEVICE_NOT_CONNECTED;
     DWORD r = pGetState(user, st);
+    if (r == ERROR_SUCCESS && st && Bloqueado()) {
+        // controle parado para o jogo; o numero do pacote muda uma vez para ele perceber
+        ZeroMemory(&st->Gamepad, sizeof(st->Gamepad));
+        st->dwPacketNumber = 0x40000000u;
+        return r;
+    }
     if (r == ERROR_SUCCESS && st && user == 0 && R3Pedido()) {
         if (!(st->Gamepad.wButtons & XINPUT_GAMEPAD_RIGHT_THUMB)) {
             st->Gamepad.wButtons |= XINPUT_GAMEPAD_RIGHT_THUMB;

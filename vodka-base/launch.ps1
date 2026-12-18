@@ -13,7 +13,7 @@ $title = Join-Path $gameDir 'game_scarlett_master.exe'
 if (-not (Test-Path $title)) { throw "jogo nao encontrado em ${title}" }
 
 $ini = Join-Path $here 'options.ini'
-$opt = @{ frame_rate = '30'; stream_budget = 'default'; weather_fix = '0'; rt_hardware = '1' }
+$opt = @{ frame_rate = '30'; stream_budget = 'default'; weather_fix = '0'; rt_hardware = '1'; mods = '0' }
 if (Test-Path $ini) {
     foreach ($line in Get-Content $ini) {
         $t = ($line -replace '[;#].*$', '').Trim()
@@ -26,6 +26,7 @@ if (Test-Path $ini) {
 if ($opt['frame_rate'] -notin '30', '40', '60') { $opt['frame_rate'] = '30' }
 if ($opt['weather_fix'] -notin '0', '1') { $opt['weather_fix'] = '0' }
 if ($opt['rt_hardware'] -notin '0', '1') { $opt['rt_hardware'] = '1' }
+if ($opt['mods'] -notin '0', '1') { $opt['mods'] = '0' }
 if ($opt['stream_budget'] -notmatch '^(default|[1-9][0-9]{0,6})$') { $opt['stream_budget'] = 'default' }
 
 Get-ChildItem env:LARP_* | ForEach-Object { Remove-Item "env:$($_.Name)" }
@@ -41,6 +42,8 @@ $env:LARP_PROMPTS = 'auto'
 if ($opt['weather_fix'] -eq '1') { $env:LARP_WEATHER_FIX = '1' }
 # Ray tracing desligado (botao no painel Graficos): so no DGelo 1.4+, que traz a luz substituta (pasta rt-off). Nos outros a imagem quebraria.
 if ($opt['rt_hardware'] -eq '0' -and (Test-Path (Join-Path $bin 'shader-replace\rt-off'))) { $env:LARP_RT = 'off' }
+# Mods da pasta bin\mods (ex.: Homestead): so com "mods = 1" (chave na janela Mods do launcher). Sem isso o jogo abre sem nenhum mod.
+if ($opt['mods'] -ne '1') { $env:LARP_NO_MODS = '1' }
 $env:LARP_MEM_LOG = '1'   # escreve no log a memoria da placa (o diagnostico do launcher usa)
 # Controles escolhidos no DGTA Launcher: modo de entrada (so controle -> sem teclado e mouse) e mapa do teclado.
 # Se der qualquer erro aqui, o jogo abre mesmo assim com o que o VODKA ja tinha.
@@ -62,7 +65,7 @@ $args_ += '--'
 if (-not $Intro) { $args_ += '-skipToIIS' }
 Write-Host "VODKA $((Get-Content (Join-Path $here 'VERSAO.txt') -TotalCount 1)) - github.com/skuza-oss/vodka"
 Write-Host "game: $title, as an Xbox Series $(if ($SeriesS) { 'S' } else { 'X' })"
-Write-Host "options.ini: $($opt['frame_rate']) frames a second, stream budget $($opt['stream_budget']), weather fix $($opt['weather_fix'])"
+Write-Host "options.ini: $($opt['frame_rate']) frames a second, stream budget $($opt['stream_budget']), weather fix $($opt['weather_fix']), mods $(if ($opt['mods'] -eq '1') { 'on' } else { 'off' })"
 $p = Start-Process -FilePath (Join-Path $bin 'larp.exe') -ArgumentList $args_ -NoNewWindow -PassThru `
     -RedirectStandardOutput $log -RedirectStandardError "$log.err"
 $null = $p.Handle
@@ -98,7 +101,9 @@ public static class Ponteiro {
     }
 }
 "@
-        while (-not $p.WaitForExit(400)) { [void][Ponteiro]::Guardar($p.Id) }
+        # com o editor de casa do Homestead aberto (o ajudante deixa esta marca) o ponteiro e usado pelo controle: nao esconde
+        $marcaEditor = Join-Path $logs 'editor-casa.aberto'
+        while (-not $p.WaitForExit(400)) { if (-not (Test-Path $marcaEditor)) { [void][Ponteiro]::Guardar($p.Id) } }
     } catch {}
 }
 $p.WaitForExit()

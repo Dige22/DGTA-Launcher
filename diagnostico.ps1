@@ -22,10 +22,13 @@ $reFps = [regex]'([\d.]+) fps, ([\d.]+) ms/frame \(([\d.]+) ms preparing.*?([\d.
 $reLongo = [regex]'times between presents.*?longest ([\d.]+)'
 # CNF: "the card's own in use 5712 MB of a budget of 7123 MB"; VODKA (com LARP_MEM_LOG=1): "the card's own memory in use ..."
 $reVram = [regex]"card's own (?:memory )?in use ([\d.]+) ?(MB|MiB|GB|GiB) of a budget of ([\d.]+) ?(MB|MiB|GB|GiB)"
+# VODKA 0.7.6+ e DGelo v1.4+: uma linha "card memory summary" a cada ~15 a 45 s
+$reVramNova = [regex]'\bcard_mb=(\d+) budget_mb=(\d+)'
 $reBusy = [regex]'card about (\d+)% busy'
 $reEspera = [regex]'waited for its pipeline in play ms=(\d+)'
 $reBudget = [regex]'pool budget lowered from (\d+) MB to (\d+) MB'
 $rePlaca = [regex]'selected high-performance adapter adapter=(.+?) vendor'
+$rePlacaNova = [regex]'selected hardware adapter name="([^"]+)"'
 $reFg = [regex]'options set: .*?frame_generation=([^,;]+)'
 
 $primeiro = $null; $ultimo = $null
@@ -54,10 +57,12 @@ foreach ($bruta in $linhas) {
     }
     if ($l.Contains('times between presents')) { $m = $reLongo.Match($l); if ($m.Success) { $longos.Add([double]::Parse($m.Groups[1].Value, $inv)) }; continue }
     if ($l.Contains("card's own")) { $m = $reVram.Match($l); if ($m.Success) { $vram.Add((ConvertTo-MB $m.Groups[1].Value $m.Groups[2].Value)); $vramLimite = ConvertTo-MB $m.Groups[3].Value $m.Groups[4].Value }; continue }
+    if ($l.Contains('card memory summary')) { $m = $reVramNova.Match($l); if ($m.Success -and [int]$m.Groups[2].Value -gt 0) { $vram.Add([int]$m.Groups[1].Value); $vramLimite = [int]$m.Groups[2].Value }; continue }
     if ($l.Contains('% busy')) { $m = $reBusy.Match($l); if ($m.Success) { $busySep.Add([int]$m.Groups[1].Value) } }
     if ($l.Contains('waited for its pipeline in play')) { $m = $reEspera.Match($l); if ($m.Success) { $esperas.Add([int]$m.Groups[1].Value) }; continue }
     if (-not $budget -and $l.Contains('pool budget lowered')) { $m = $reBudget.Match($l); if ($m.Success) { $budget = [int]$m.Groups[2].Value } }
     if (-not $placa -and $l.Contains('high-performance adapter')) { $m = $rePlaca.Match($l); if ($m.Success) { $placa = $m.Groups[1].Value.Trim() } }
+    if (-not $placa -and $l.Contains('selected hardware adapter')) { $m = $rePlacaNova.Match($l); if ($m.Success) { $placa = $m.Groups[1].Value.Trim() } }
     if (-not $fg -and $l.Contains('options set:')) { $m = $reFg.Match($l); if ($m.Success) { $fg = $m.Groups[1].Value.Trim() } }
     if ($l.Contains('commit headroom fell below')) { $memPc = $true }
     if ($l.Contains('title: ending')) { $fimNormal = $true }
@@ -83,6 +88,13 @@ $cena = @($fps | Where-Object { $_.draws -gt 1000 })
 if ($cena.Count -lt 3) { $cena = $fps.ToArray() }
 $valores = @($cena | ForEach-Object { $_.fps } | Sort-Object)
 $baixo1 = $valores[[math]::Max(0, [math]::Floor($valores.Count * 0.01))]
+# O jogo foi ficando pesado? Compara o primeiro terco da partida com o ultimo (so em partidas de 10 min ou mais).
+$fpsComeco = 0; $fpsFim = 0
+if ($cena.Count -ge 120) {
+    $terco = [math]::Floor($cena.Count / 3)
+    $fpsComeco = Media @($cena[0..($terco - 1)] | ForEach-Object { $_.fps })
+    $fpsFim = Media @($cena[($cena.Count - $terco)..($cena.Count - 1)] | ForEach-Object { $_.fps })
+}
 $busy = @($cena | Where-Object { $_.busy -ge 0 } | ForEach-Object { $_.busy })
 if (-not $busy.Count -and $busySep.Count) { $busy = $busySep.ToArray() }
 $acimaVram = @($vram | Where-Object { $vramLimite -gt 0 -and $_ -gt $vramLimite }).Count
@@ -107,6 +119,8 @@ $d = [ordered]@{
     pct_20_mais     = Pct (@($valores | Where-Object { $_ -ge 20 }).Count) $valores.Count
     pct_abaixo_15   = Pct (@($valores | Where-Object { $_ -lt 15 }).Count) $valores.Count
     pct_abaixo_10   = Pct (@($valores | Where-Object { $_ -lt 10 }).Count) $valores.Count
+    fps_comeco      = $fpsComeco
+    fps_fim         = $fpsFim
     travadas_05s    = @($longos | Where-Object { $_ -gt 500 }).Count
     travadas_1s     = @($longos | Where-Object { $_ -gt 1000 }).Count
     pior_travada_ms = [int](($longos | Measure-Object -Maximum).Maximum)
@@ -136,6 +150,7 @@ if ($d.pct_vram_acima -ge 30) {
     if ($fg -and $fg -ne 'off') { $t += ' O frame gen ligado aumenta esse uso.' }
     $dicas.Add($t)
 }
+if ($fpsComeco -gt 0 -and $fpsFim -lt 0.8 * $fpsComeco) { $dicas.Add("O jogo foi ficando mais pesado: média de $fpsComeco FPS no começo e $fpsFim no fim.") }
 if ($d.esperas_shader -ge 15) { $dicas.Add("O jogo parou $($d.esperas_shader) vezes criando shaders novos (normal nas primeiras partidas depois de atualizar o CNF).") }
 if ($d.travadas_1s -ge 5) { $dicas.Add("Teve $($d.travadas_1s) travadas de mais de 1 segundo.") }
 if ($d.em_jogo_min -lt 3) { $dicas.Add('Partida curta: pouco tempo em jogo para tirar conclusões.') }

@@ -8,6 +8,8 @@
 #  3) Mira de perto em primeira pessoa: ao comecar a mirar (LT do controle, botao direito ou mira por clique)
 #     estando em primeira pessoa, aperta R3 sozinho (tecla C = look_behind do CNF, que manda R3).
 #     A primeira pessoa e acompanhada pelo F7 (teclado ou atalho do D-pad) e pelo first_person do settings.ini.
+#  4) Editor de casa do Homestead (mod de casas, so com os mods ligados no launcher): enquanto ele esta aberto o
+#     controle vira mouse e teclado e o jogo ignora o controle (botoes na classe EditorCasa, abaixo).
 # Configuracao em atalhos-controle.ini (nesta pasta), que o DGTA Launcher edita:
 #   dpad, segurar_lb_rb, mira_clique, mira_r3_1p = 1|0, toques = 2..4, cima/baixo/esquerda/direita = acao
 # Aberto pelo series-s-nvidia.cmd e pelo DGTA Launcher; espera o larp.exe abrir e fecha sozinho quando o jogo fecha.
@@ -45,19 +47,24 @@ public static class PadF7 {
     public const ushort DPAD_UP = 0x0001, DPAD_DOWN = 0x0002, DPAD_LEFT = 0x0004, DPAD_RIGHT = 0x0008, LB = 0x0100, RB = 0x0200;
     // Botoes de todos os controles juntos (OR) e o maior gatilho esquerdo.
     public static ushort Buttons; public static byte LeftTrigger;
+    // Estado do primeiro controle ligado, com os botoes de todos juntos (para o editor de casa)
+    public static XINPUT_GAMEPAD Pad;
     static bool[] vivo = new bool[] { true, true, true, true };
     static int volta = 0;
     public static void Poll() {
-        ushort b = 0; byte lt = 0;
+        ushort b = 0; byte lt = 0; bool primeiro = true; XINPUT_GAMEPAD p = new XINPUT_GAMEPAD();
         volta++;
         for (uint i = 0; i < 4; i++) {
             // controle desconectado: so tenta de novo a cada ~1 s (XInput e lento nesses casos)
             if (!vivo[i] && volta % 100 != 0) continue;
             XINPUT_STATE s;
             vivo[i] = XInputGetState(i, out s) == 0;
-            if (vivo[i]) { b |= s.Gamepad.wButtons; if (s.Gamepad.bLeftTrigger > lt) lt = s.Gamepad.bLeftTrigger; }
+            if (vivo[i]) {
+                b |= s.Gamepad.wButtons; if (s.Gamepad.bLeftTrigger > lt) lt = s.Gamepad.bLeftTrigger;
+                if (primeiro) { p = s.Gamepad; primeiro = false; }
+            }
         }
-        Buttons = b; LeftTrigger = lt;
+        Buttons = b; LeftTrigger = lt; p.wButtons = b; Pad = p;
     }
     public static bool Down(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
     public static uint ForegroundPid() { uint p; GetWindowThreadProcessId(GetForegroundWindow(), out p); return p; }
@@ -88,6 +95,92 @@ public static class PadF7 {
     public static void PressKey(byte vk) {
         if (vk == 0) { PressAltEnter(); return; }
         KeyDown(vk); System.Threading.Thread.Sleep(120); KeyUp(vk);
+    }
+}
+
+// Editor de casa do Homestead (mod que so aceita teclado e mouse): enquanto ele esta aberto o controle vira mouse
+// e teclado, e o jogo ve o controle parado (pedido "DGTA_PadBloqueio" para a xinput1_4.dll do DGTA em bin\).
+//   stick esquerdo = ponteiro    stick direito = olhar em volta (segura o botao direito)    A = clique (segurar = arrastar)
+//   B = Esc (voltar)    X = Delete (remover)    Y = Enter (colocar)    LB / RB = girar (roda do mouse)
+//   LT segurado = Shift (subir/descer, giro fino)    D-pad = setas (trocar modelo)    View = desfazer    Menu = refazer
+//   L3 + R3 segurados = fechar o editor (o ajudante aperta a tecla do editor)
+public static class EditorCasa {
+    [DllImport("user32.dll")] static extern void mouse_event(uint f, int dx, int dy, int data, UIntPtr extra);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateFileMappingW(IntPtr file, IntPtr attr, uint prot, uint hi, uint lo, string name);
+    [DllImport("kernel32.dll")] static extern IntPtr MapViewOfFile(IntPtr map, uint access, uint hi, uint lo, UIntPtr bytes);
+    const ushort UP = 0x0001, DOWN = 0x0002, LEFT = 0x0004, RIGHT = 0x0008, START = 0x0010, BACK = 0x0020, L3 = 0x0040, R3 = 0x0080,
+        LB = 0x0100, RB = 0x0200, A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
+    static IntPtr bloqueio;
+    static ushort antes; static bool esq, dir, shift; static double rx, ry;
+    static ulong rodaEm, l3r3Desde, ultimo; static bool l3r3Feito;
+    public static bool PedeFechar;
+    public static bool AbrirBloqueio() {
+        IntPtr m = CreateFileMappingW(new IntPtr(-1), IntPtr.Zero, 0x04, 0, 8, "DGTA_PadBloqueio");
+        if (m == IntPtr.Zero) return false;
+        bloqueio = MapViewOfFile(m, 0x0002, 0, 0, new UIntPtr(8));
+        return bloqueio != IntPtr.Zero;
+    }
+    // o jogo ve o controle parado por mais 400 ms (renovado a cada volta; se o ajudante parar, acaba sozinho)
+    static void Bloquear(bool sim) { if (bloqueio != IntPtr.Zero) Marshal.WriteInt64(bloqueio, sim ? (long)(PadF7.GetTickCount64() + 400) : 0); }
+    static double Eixo(short v, int morta) {
+        double a = Math.Abs((double)v);
+        if (a <= morta) return 0;
+        double n = (a - morta) / (32767.0 - morta);
+        n = 0.25 * n + 0.75 * n * n * n;   // devagar no comeco (precisao), rapido no fim
+        return v < 0 ? -n : n;
+    }
+    static void Tecla(byte vk) { PadF7.KeyDown(vk); System.Threading.Thread.Sleep(40); PadF7.KeyUp(vk); }
+    static void Combo(byte mod, byte vk) { PadF7.KeyDown(mod); System.Threading.Thread.Sleep(30); Tecla(vk); PadF7.KeyUp(mod); }
+    static bool Apertou(ushort b, ushort bit) { return (b & bit) != 0 && (antes & bit) == 0; }
+    static bool Soltou(ushort b, ushort bit) { return (b & bit) == 0 && (antes & bit) != 0; }
+    public static void Soltar() {
+        if (esq) { mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero); esq = false; }
+        if (dir) { mouse_event(0x0010, 0, 0, 0, UIntPtr.Zero); dir = false; }
+        if (shift) { PadF7.KeyUp(0x10); shift = false; }
+        Bloquear(false); antes = 0; ultimo = 0; l3r3Desde = 0; l3r3Feito = false; PedeFechar = false;
+    }
+    // naJanela = o jogo esta na frente (fora dele o controle nao mexe no mouse do Windows)
+    public static void Passo(bool naJanela) {
+        ulong agora = PadF7.GetTickCount64();
+        double dt = ultimo == 0 ? 10 : Math.Min(50, (double)(agora - ultimo)); ultimo = agora;
+        if (!naJanela) { if (esq || dir || shift) Soltar(); Bloquear(false); return; }
+        Bloquear(true);
+        PadF7.XINPUT_GAMEPAD g = PadF7.Pad; ushort b = g.wButtons;
+        // ponteiro (stick esquerdo) e olhar em volta (stick direito, com o botao direito segurado)
+        double vx = Eixo(g.sThumbLX, 7849), vy = Eixo(g.sThumbLY, 7849);
+        double ox = Eixo(g.sThumbRX, 8689), oy = Eixo(g.sThumbRY, 8689);
+        bool olhar = ox != 0 || oy != 0;
+        if (olhar && !dir) { mouse_event(0x0008, 0, 0, 0, UIntPtr.Zero); dir = true; }
+        if (!olhar && dir) { mouse_event(0x0010, 0, 0, 0, UIntPtr.Zero); dir = false; }
+        rx += (vx * 1500 + ox * 900) * dt / 1000; ry -= (vy * 1500 + oy * 700) * dt / 1000;
+        int mx = (int)rx, my = (int)ry; rx -= mx; ry -= my;
+        if (mx != 0 || my != 0) mouse_event(0x0001, mx, my, 0, UIntPtr.Zero);
+        // A = botao esquerdo (segue o botao: segurar arrasta)
+        if (Apertou(b, A)) { mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero); esq = true; }
+        if (Soltou(b, A) && esq) { mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero); esq = false; }
+        // LT segurado = Shift
+        bool lt = g.bLeftTrigger > 60;
+        if (lt && !shift) { PadF7.KeyDown(0x10); shift = true; }
+        if (!lt && shift) { PadF7.KeyUp(0x10); shift = false; }
+        if (Apertou(b, B)) Tecla(0x1B);
+        if (Apertou(b, X)) Tecla(0x2E);
+        if (Apertou(b, Y)) Tecla(0x0D);
+        if (Apertou(b, LEFT)) Tecla(0x25);
+        if (Apertou(b, RIGHT)) Tecla(0x27);
+        if (Apertou(b, UP)) Tecla(0x26);
+        if (Apertou(b, DOWN)) Tecla(0x28);
+        if (Apertou(b, BACK)) Combo(0x11, (byte)'Z');
+        if (Apertou(b, START)) Combo(0x11, (byte)'Y');
+        // LB / RB = roda do mouse (girar 15 graus; com LT, 5 graus). Segurando, repete.
+        int roda = ((b & LB) != 0 ? 1 : 0) - ((b & RB) != 0 ? 1 : 0);
+        if (roda == 0) rodaEm = 0;
+        else if (rodaEm == 0 || agora >= rodaEm) { mouse_event(0x0800, 0, 0, 120 * roda, UIntPtr.Zero); rodaEm = agora + (ulong)(rodaEm == 0 ? 400 : 150); }
+        // L3 + R3 segurados por 1,5 s = fechar o editor
+        if ((b & (L3 | R3)) == (L3 | R3)) {
+            if (l3r3Desde == 0) l3r3Desde = agora;
+            else if (!l3r3Feito && agora - l3r3Desde >= 1500) { PedeFechar = true; l3r3Feito = true; }
+        } else { l3r3Desde = 0; l3r3Feito = false; }
+        antes = b;
     }
 }
 '@
@@ -152,7 +245,18 @@ $joyExe = ''; $joyNome = $(if ($env:AJUDANTE_JOY_NOME) { $env:AJUDANTE_JOY_NOME 
 if (Test-Path $joyMarca) { try { $joyExe = (Get-Content $joyMarca -TotalCount 1 -Encoding UTF8).Trim() } catch {} }
 if ($joyExe -and -not (Test-Path $joyExe)) { $joyExe = '' }
 
-if (-not $binds.Count -and -not $mira -and -not $miraR3 -and -not $joyExe) { exit 0 }
+# Editor de casa do Homestead (bin\mods\homestead.dll, com os mods ligados no launcher): o controle vira mouse e teclado
+# enquanto o log do mod diz que o editor esta aberto. Precisa da xinput1_4.dll do DGTA em bin\ (para o jogo ignorar o controle).
+$casaDll = Join-Path $PSScriptRoot 'bin\mods\homestead.dll'
+$casaLog = Join-Path $PSScriptRoot 'bin\mods\Homestead\homestead.log'
+$marcaEditor = Join-Path $PSScriptRoot 'logs\editor-casa.aberto'   # o launch.ps1 nao esconde o ponteiro enquanto ela existe
+$vkEditor = 0x48   # H, a tecla padrao do editor no Homestead
+$modsLigados = $false
+try { foreach ($l in [IO.File]::ReadAllLines((Join-Path $PSScriptRoot 'options.ini'))) { if ($l -match '^\s*mods\s*=\s*1\s*$') { $modsLigados = $true } } } catch {}
+$casa = $modsLigados -and (Test-Path $casaDll) -and (Test-Path (Join-Path $PSScriptRoot 'bin\xinput1_4.dll'))
+Remove-Item $marcaEditor -Force -ErrorAction SilentlyContinue
+
+if (-not $binds.Count -and -not $mira -and -not $miraR3 -and -not $joyExe -and -not $casa) { exit 0 }
 
 # Registro do que o ajudante faz (logs\ajudante.log, recomeca a cada partida) para entender problemas depois
 $logAj = Join-Path $PSScriptRoot 'logs\ajudante.log'
@@ -175,6 +279,34 @@ $dllR3 = Test-Path (Join-Path $PSScriptRoot 'bin\xinput1_4.dll')
 $padExtra = $false
 if ($dllR3 -and $miraR3) { try { $padExtra = [PadF7]::AbrirPadExtra() } catch {} }
 Write-Aj "r3 pelo controle: dll=$dllR3 memoria=$padExtra"
+
+# Editor de casa: le o log do Homestead (so as linhas novas) para saber se o editor abriu ou fechou
+$editor = $false; $editorAntes = $false; $casaPos = 0L; $casaChecado = [datetime]::MinValue
+if ($casa) {
+    $bloqOk = $false; try { $bloqOk = [EditorCasa]::AbrirBloqueio() } catch {}
+    try { $casaPos = (Get-Item -LiteralPath $casaLog -ErrorAction Stop).Length } catch {}   # o que ja estava no log e de outra partida
+    Write-Aj "editor de casa (Homestead): ligado, bloqueio do controle=$bloqOk"
+}
+function Update-Editor {
+    try {
+        $tam = (Get-Item -LiteralPath $casaLog -ErrorAction Stop).Length
+        if ($tam -lt $script:casaPos) { $script:casaPos = 0 }   # log recomecou (o jogo abriu de novo)
+        if ($tam -eq $script:casaPos) { return }
+        $fs = [IO.File]::Open($casaLog, 'Open', 'Read', 'ReadWrite, Delete')
+        try {
+            [void]$fs.Seek($script:casaPos, 'Begin')
+            $buf = New-Object byte[] ([int]([math]::Min(1MB, $tam - $script:casaPos)))
+            $n = $fs.Read($buf, 0, $buf.Length)
+        } finally { $fs.Close() }
+        $fim = [Array]::LastIndexOf($buf, [byte]10, $n - 1)
+        if ($fim -lt 0) { return }   # linha ainda pela metade
+        $script:casaPos += $fim + 1
+        foreach ($l in ([Text.Encoding]::UTF8.GetString($buf, 0, $fim + 1) -split "`n")) {
+            if ($l -match '\] home: opened ') { $script:editor = $true }
+            elseif ($l -match '\] home: closed' -or $l -match '\] homestead .* loaded into process') { $script:editor = $false }
+        }
+    } catch {}
+}
 
 # Espera o jogo abrir (ate 3 minutos)
 $deadline = (Get-Date).AddMinutes(3)
@@ -235,6 +367,26 @@ try {
             } else {
                 $dentroDesde = $null
                 if ($jaFoco -and -not $joyAberto) { if (-not $foraDesde) { $foraDesde = $agora } elseif (($agora - $foraDesde).TotalMilliseconds -ge 1500) { Open-Joy; $foraDesde = $null } }
+            }
+        }
+
+        # Editor de casa aberto: o controle e mouse e teclado; o resto do ajudante espera
+        if ($casa) {
+            if (($agora - $casaChecado).TotalMilliseconds -ge 250) { $casaChecado = $agora; Update-Editor }
+            if ($editor -ne $editorAntes) {
+                if ($editor) { Write-Aj 'editor de casa ABERTO: controle vira mouse e teclado'; try { New-Item -ItemType File -Force $marcaEditor | Out-Null } catch {} }
+                else { [EditorCasa]::Soltar(); Remove-Item $marcaEditor -Force -ErrorAction SilentlyContinue; Write-Aj 'editor de casa fechado: controle volta para o jogo' }
+                $editorAntes = $editor
+            }
+            if ($editor) {
+                [EditorCasa]::Passo($naJanela)
+                if ([EditorCasa]::PedeFechar) {
+                    [EditorCasa]::PedeFechar = $false
+                    Start-Sleep -Milliseconds 300; Update-Editor
+                    if ($editor) { [PadF7]::PressKey([byte]$vkEditor); Write-Aj 'L3 + R3: tecla do editor para fechar' }
+                }
+                Start-Sleep -Milliseconds 10
+                continue
             }
         }
 
@@ -302,4 +454,8 @@ try {
         }
         Start-Sleep -Milliseconds 10
     }
-} finally { Stop-Mira; Write-Aj 'jogo fechou' }
+} finally {
+    Stop-Mira
+    if ($casa) { try { [EditorCasa]::Soltar() } catch {}; Remove-Item $marcaEditor -Force -ErrorAction SilentlyContinue }
+    Write-Aj 'jogo fechou'
+}

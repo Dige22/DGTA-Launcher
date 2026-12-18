@@ -1,5 +1,7 @@
 ﻿# Aba Mods do DGTA Launcher: Z-ROX (menu de mods) e Coop (4PlayersCoop). Carregado pelo CNF-Launcher.ps1.
-# O botao Jogar normal nunca usa mods. O VODKA com mods roda numa COPIA (C:\Jogos\VODKA-MODS), o Coop numa
+# O botao Jogar normal so carrega os mods da pasta bin\mods do motor quando a chave "Mods ligados" esta ligada
+# (options.ini: mods = 1; desligada por padrao). O cartao principal mostra esses mods como o pacote "Imoveis" (Homestead +
+# Wardrobe Studio, instalados pelo instalar-imoveis.ps1): a chave liga e desliga os dois juntos. O VODKA com mods roda numa COPIA (C:\Jogos\VODKA-MODS), o Coop numa
 # pasta separada, e a copia de save so LE o save de origem. Os mods nao vem junto: cada pessoa baixa o seu e aponta aqui.
 # As escolhas ficam em dados\mods.json.
 
@@ -16,46 +18,89 @@ function Save-Mods { $script:mods | ConvertTo-Json | Set-Content $ModsFile -Enco
 <Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       Background="#CC000000" Visibility="Collapsed">
-  <Border x:Name="Caixa" Background="#F2160C26" CornerRadius="16" Width="720" MaxHeight="780" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="26,20">
+  <Border x:Name="Caixa" Background="#F7160C26" BorderBrush="#30FFFFFF" BorderThickness="1" CornerRadius="18" Width="620" MaxHeight="770" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="30,24">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel>
       <DockPanel>
-        <Button x:Name="Fechar" DockPanel.Dock="Right" Content="Fechar"/>
-        <TextBlock Text="Mods" FontSize="22" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
+        <Button x:Name="Fechar" DockPanel.Dock="Right" Content="Fechar" VerticalAlignment="Top"/>
+        <StackPanel>
+          <TextBlock Text="Mods" FontSize="26" FontWeight="Bold" Foreground="White"/>
+          <TextBlock x:Name="NmTitulo" Foreground="#B9A8D0" FontSize="12.5" Margin="0,2,0,0"/>
+        </StackPanel>
       </DockPanel>
-      <TextBlock x:Name="Aviso" Foreground="#FFB86B" Margin="0,8,0,0" TextWrapping="Wrap"/>
 
-      <TextBlock Text="VODKA com mods (para brincar)" FontSize="15" FontWeight="Bold" Foreground="White" Margin="0,14,0,4"/>
-      <TextBlock Text="Cópia separada do VODKA, com save próprio. O Jogar normal não muda. Sem os atalhos do D-pad." Foreground="#B9A8D0" TextWrapping="Wrap"/>
-      <TextBlock x:Name="VmStatus" Foreground="#E0D6EE" Margin="0,6,0,0" TextWrapping="Wrap"/>
-      <WrapPanel Margin="0,8,0,0">
-        <Button x:Name="VmJogar" Content="Jogar com mods"/>
-        <Button x:Name="VmCriar" Content="Criar cópia"/>
-        <Button x:Name="VmKerosene" Content="Instalar Kerosene (zip)"/>
-        <Button x:Name="VmBaixar" Content="Página do Kerosene"/>
-      </WrapPanel>
+      <Border x:Name="NmCartao" CornerRadius="14" Padding="22,20" Margin="0,20,0,0" Background="#14FFFFFF" BorderBrush="#30FFFFFF" BorderThickness="1.5">
+        <StackPanel>
+          <DockPanel>
+            <CheckBox x:Name="NmLigado" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0">
+              <CheckBox.LayoutTransform><ScaleTransform ScaleX="1.35" ScaleY="1.35"/></CheckBox.LayoutTransform>
+            </CheckBox>
+            <StackPanel>
+              <TextBlock x:Name="NmEstado" FontSize="20" FontWeight="Bold" Foreground="White"/>
+              <TextBlock x:Name="NmExplica" Foreground="#B9A8D0" FontSize="12.5" TextWrapping="Wrap" Margin="0,4,0,0"/>
+            </StackPanel>
+          </DockPanel>
+          <Border Height="1" Background="#20FFFFFF" Margin="0,16,0,14"/>
+          <WrapPanel x:Name="NmLista"/>
+          <TextBlock x:Name="NmOutros" Foreground="#B9A8D0" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/>
+          <WrapPanel Margin="0,10,0,0">
+            <Button x:Name="NmInstalar" Content="Instalar Imóveis"/>
+            <Button x:Name="NmPasta" Content="Abrir a pasta dos mods"/>
+          </WrapPanel>
+        </StackPanel>
+      </Border>
 
-      <TextBlock Text="Z-ROX (menu de mods)" FontSize="15" FontWeight="Bold" Foreground="White" Margin="0,16,0,4"/>
-      <TextBlock Text="Menu no jogo: F4 ou RB + D-pad esquerda. Só para um jogador. Faça backup do save." Foreground="#B9A8D0" TextWrapping="Wrap"/>
-      <TextBlock x:Name="ZroxArq" Foreground="#E0D6EE" Margin="0,6,0,6" TextWrapping="Wrap"/>
-      <CheckBox x:Name="ZroxAuto" Foreground="#E0D6EE"/>
-      <WrapPanel Margin="0,8,0,0">
-        <Button x:Name="ZroxEscolher" Content="Escolher Z-ROX.exe"/>
-        <Button x:Name="ZroxAbrir" Content="Abrir agora"/>
-        <Button x:Name="ZroxBaixar" Content="Página de download"/>
-      </WrapPanel>
+      <TextBlock x:Name="Aviso" Foreground="#FFB86B" FontSize="12.5" Margin="2,10,0,0" TextWrapping="Wrap"/>
+      <TextBlock Foreground="#B9A8D0" FontSize="12" Margin="2,2,0,0" TextWrapping="Wrap"
+                 Text="Dica: o instalador guarda uma cópia dos seus saves antes. Se algo der errado, é só desligar aqui que o jogo volta ao normal. Salve logo depois de comprar uma casa."/>
 
-      <TextBlock Text="Coop local (4PlayersCoop)" FontSize="15" FontWeight="Bold" Foreground="White" Margin="0,20,0,4"/>
-      <TextBlock Text="Roda numa pasta separada, com LARP próprio. Não usa o VODKA. Menu no jogo: F8 ou L3 + R3." Foreground="#B9A8D0" TextWrapping="Wrap"/>
-      <TextBlock x:Name="CoopDir" Foreground="#E0D6EE" Margin="0,6,0,0" TextWrapping="Wrap"/>
-      <WrapPanel Margin="0,8,0,0">
-        <Button x:Name="CoopJogar" Content="Jogar Coop"/>
-        <Button x:Name="CoopEscolher" Content="Escolher pasta do coop"/>
-        <Button x:Name="CoopSaveVodka" Content="Copiar save do VODKA"/>
-        <Button x:Name="CoopSaveCnf" Content="Copiar save do CNF"/>
-        <Button x:Name="CoopBaixar" Content="Página de download"/>
-      </WrapPanel>
+      <Button x:Name="BtnAvancado" Content="Mostrar opções avançadas" HorizontalAlignment="Left" Margin="0,18,0,0"/>
+      <StackPanel x:Name="PainelAvancado" Visibility="Collapsed" Margin="0,6,0,0">
 
+        <Border x:Name="CartaoVm" CornerRadius="12" Padding="18,14" Margin="0,8,0,0" Background="#0DFFFFFF" BorderBrush="#20FFFFFF" BorderThickness="1">
+          <StackPanel>
+            <TextBlock Text="VODKA com mods (cópia separada)" FontSize="14" FontWeight="Bold" Foreground="White"/>
+            <TextBlock Text="Uma cópia do VODKA só para brincar, com save próprio. Não mexe no seu jogo." Foreground="#B9A8D0" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0"/>
+            <TextBlock x:Name="VmStatus" Foreground="#E0D6EE" FontSize="12" Margin="0,6,0,8" TextWrapping="Wrap"/>
+            <WrapPanel>
+              <Button x:Name="VmJogar" Content="Jogar com mods"/>
+              <Button x:Name="VmCriar" Content="Criar cópia"/>
+              <Button x:Name="VmKerosene" Content="Instalar Kerosene (zip)"/>
+              <Button x:Name="VmBaixar" Content="Página do Kerosene"/>
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+
+        <Border CornerRadius="12" Padding="18,14" Margin="0,8,0,0" Background="#0DFFFFFF" BorderBrush="#20FFFFFF" BorderThickness="1">
+          <StackPanel>
+            <TextBlock Text="Z-ROX (menu de trapaças)" FontSize="14" FontWeight="Bold" Foreground="White"/>
+            <TextBlock Text="No jogo: F4 ou RB + D-pad esquerda. Só para um jogador." Foreground="#B9A8D0" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0"/>
+            <TextBlock x:Name="ZroxArq" Foreground="#E0D6EE" FontSize="12" Margin="0,6,0,8" TextWrapping="Wrap"/>
+            <CheckBox x:Name="ZroxAuto" Margin="0,0,0,10"/>
+            <WrapPanel>
+              <Button x:Name="ZroxEscolher" Content="Escolher Z-ROX.exe"/>
+              <Button x:Name="ZroxAbrir" Content="Abrir agora"/>
+              <Button x:Name="ZroxBaixar" Content="Página de download"/>
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+
+        <Border CornerRadius="12" Padding="18,14" Margin="0,8,0,0" Background="#0DFFFFFF" BorderBrush="#20FFFFFF" BorderThickness="1">
+          <StackPanel>
+            <TextBlock Text="Coop local (4PlayersCoop)" FontSize="14" FontWeight="Bold" Foreground="White"/>
+            <TextBlock Text="Vários jogadores no mesmo PC. Roda numa pasta separada. No jogo: F8 ou L3 + R3." Foreground="#B9A8D0" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0"/>
+            <TextBlock x:Name="CoopDir" Foreground="#E0D6EE" FontSize="12" Margin="0,6,0,8" TextWrapping="Wrap"/>
+            <WrapPanel>
+              <Button x:Name="CoopJogar" Content="Jogar Coop"/>
+              <Button x:Name="CoopEscolher" Content="Escolher pasta do coop"/>
+              <Button x:Name="CoopSaveVodka" Content="Copiar save do VODKA"/>
+              <Button x:Name="CoopSaveCnf" Content="Copiar save do CNF"/>
+              <Button x:Name="CoopBaixar" Content="Página de download"/>
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+
+      </StackPanel>
     </StackPanel>
     </ScrollViewer>
   </Border>
@@ -63,18 +108,85 @@ function Save-Mods { $script:mods | ConvertTo-Json | Set-Content $ModsFile -Enco
 '@
 $painelMods = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xamlMods))
 $m = @{}
-foreach ($n in 'Fechar', 'VmStatus', 'VmJogar', 'VmCriar', 'VmKerosene', 'VmBaixar', 'ZroxArq', 'ZroxAuto', 'ZroxEscolher', 'ZroxAbrir', 'ZroxBaixar', 'CoopDir', 'CoopJogar', 'CoopEscolher', 'CoopSaveVodka', 'CoopSaveCnf', 'CoopBaixar', 'Aviso') { $m[$n] = $painelMods.FindName($n) }
+foreach ($n in 'NmTitulo', 'NmCartao', 'NmEstado', 'NmExplica', 'NmLista', 'NmOutros', 'NmInstalar', 'NmLigado', 'NmPasta', 'BtnAvancado', 'PainelAvancado', 'Fechar', 'VmStatus', 'VmJogar', 'VmCriar', 'VmKerosene', 'VmBaixar', 'ZroxArq', 'ZroxAuto', 'ZroxEscolher', 'ZroxAbrir', 'ZroxBaixar', 'CoopDir', 'CoopJogar', 'CoopEscolher', 'CoopSaveVodka', 'CoopSaveCnf', 'CoopBaixar', 'Aviso') { $m[$n] = $painelMods.FindName($n) }
 $estiloLink = $janela.FindResource('Link'); $estiloSel = $janela.FindResource('Seletor')
 $m.Fechar.Style = $estiloLink
-foreach ($n in 'VmJogar', 'VmCriar', 'VmKerosene', 'ZroxEscolher', 'ZroxAbrir', 'CoopJogar', 'CoopEscolher', 'CoopSaveVodka', 'CoopSaveCnf') { $m[$n].Style = $estiloSel; $m[$n].Margin = '0,0,8,8' }
-foreach ($n in 'VmBaixar', 'ZroxBaixar', 'CoopBaixar') { $m[$n].Style = $estiloLink }
-$m.ZroxAuto.Style = $janela.FindResource('Chave')
+foreach ($n in 'NmInstalar', 'NmPasta', 'VmJogar', 'VmCriar', 'VmKerosene', 'ZroxEscolher', 'ZroxAbrir', 'CoopJogar', 'CoopEscolher', 'CoopSaveVodka', 'CoopSaveCnf') { $m[$n].Style = $estiloSel; $m[$n].Margin = '0,0,8,8' }
+foreach ($n in 'VmBaixar', 'ZroxBaixar', 'CoopBaixar', 'BtnAvancado') { $m[$n].Style = $estiloLink }
+$m.BtnAvancado.Margin = '-10,16,0,0'
+$m.ZroxAuto.Style = $janela.FindResource('Chave'); $m.NmLigado.Style = $m.ZroxAuto.Style
+$m.BtnAvancado.Add_Click({
+    $abrir = $m.PainelAvancado.Visibility -ne 'Visible'
+    $m.PainelAvancado.Visibility = $(if ($abrir) { 'Visible' } else { 'Collapsed' })
+    $m.BtnAvancado.Content = $(if ($abrir) { 'Esconder opções avançadas' } else { 'Mostrar opções avançadas' })
+})
+# Cartao principal: o pacote "Imoveis" (Homestead + Wardrobe Studio + o carregador ViceHook) como uma coisa so.
+# A chave liga/desliga todos os mods da pasta bin\mods do motor juntos (options.ini: mods = 1/0).
+$ArqImoveis = 'homestead.dll', 'ViceHook.dll', 'UiKit.dll', 'WardrobeStudio.asi', 'WardrobeStudioArchives.dll'
+function Get-EstadoImoveis {
+    $d = Get-PastaModsNormal
+    $casa = Test-Path -LiteralPath (Join-Path $d 'homestead.dll')
+    $roupa = (Test-Path -LiteralPath (Join-Path $d 'WardrobeStudio-setup-state.json')) -and (Test-Path -LiteralPath (Join-Path $d 'ViceHook.dll'))
+    $outros = @(Get-ChildItem -LiteralPath $d -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in '.dll', '.asi' -and $_.Name -notin $ArqImoveis } | ForEach-Object { $_.BaseName })
+    @{ casa = $casa; roupa = $roupa; completo = ($casa -and $roupa); algum = ($casa -or $roupa); outros = $outros }
+}
+function Update-CartaoMods {
+    $liga = Get-OpcaoMods $JogoDir
+    $e = Get-EstadoImoveis
+    $m.NmLigado.IsChecked = $liga
+    $m.NmLigado.IsEnabled = $e.algum -or $e.outros.Count -or $liga
+    $m.NmEstado.Text = $(if (-not $e.algum) { 'Imóveis' } elseif ($liga) { 'Imóveis ligado' } else { 'Imóveis desligado' })
+    $m.NmExplica.Text = $(if (-not $e.algum) { 'Compre casas, mobilie, adote um pet e troque de roupa no guarda-roupa. Ainda não está instalado neste motor.' }
+        elseif (-not $e.completo) { 'Falta uma parte. Clique em "Instalar Imóveis" para completar.' }
+        elseif ($liga) { 'Casas, pets e guarda-roupa entram junto quando o jogo abrir.' }
+        else { 'O jogo abre normal, sem casas nem guarda-roupa. Ligue para usar.' })
+    $m.NmCartao.BorderBrush = $(if ($liga -and $e.algum) { $janela.FindResource('Accent') } else { New-Brush '#30FFFFFF' })
+    $m.NmLista.Children.Clear()
+    foreach ($p in @(@('Casas, móveis e pets', $e.casa), @('Guarda-roupa', $e.roupa))) {
+        $b = New-Object Windows.Controls.Border
+        $b.CornerRadius = 12; $b.Padding = '12,5'; $b.Margin = '0,0,8,8'
+        $b.Background = New-Brush $(if ($p[1] -and $liga) { '#33FF2E88' } else { '#1AFFFFFF' })
+        $t = New-Object Windows.Controls.TextBlock; $t.FontSize = 13; $t.FontWeight = 'SemiBold'
+        $t.Text = $(if ($p[1]) { $p[0] } else { $p[0] + ' · não instalado' })
+        $t.Foreground = New-Brush $(if ($p[1] -and $liga) { '#FFFFFF' } else { '#B9A8D0' })
+        $b.Child = $t
+        [void]$m.NmLista.Children.Add($b)
+    }
+    $m.NmOutros.Text = $(if ($e.outros.Count) { 'Também na pasta, e liga junto: ' + ($e.outros -join ', ') } else { '' })
+    $m.NmOutros.Visibility = $(if ($e.outros.Count) { 'Visible' } else { 'Collapsed' })
+    $m.NmInstalar.Visibility = $(if ($e.completo) { 'Collapsed' } else { 'Visible' })
+    $m.NmInstalar.Content = $(if ($e.algum) { 'Completar Imóveis' } else { 'Instalar Imóveis' })
+}
 [Windows.Controls.Grid]::SetRowSpan($painelMods, 10); [Windows.Controls.Grid]::SetColumnSpan($painelMods, 10)
 [void]$ui.Raiz.Children.Add($painelMods)
 
 function Test-ZroxArq { $script:mods.zrox -and (Test-Path -LiteralPath $script:mods.zrox -PathType Leaf) }
 function Test-VmPronta { Test-Path -LiteralPath (Join-Path $VodkaMods 'bin\launch.ps1') }
 function Test-VmKerosene { Test-Path -LiteralPath (Join-Path $VodkaMods 'bin\mods\ViceHook.dll') }
+
+# Mods no jogo normal: chave "mods" no options.ini do motor em uso, lida pelo bin\launch.ps1. Sem a chave = desligado.
+function Get-PastaModsNormal { Join-Path $JogoDir 'bin\mods' }
+function Get-OpcaoMods([string]$pasta) {
+    $v = '0'
+    try { foreach ($l in [IO.File]::ReadAllLines((Join-Path $pasta 'options.ini'))) { if ($l -match '^\s*mods\s*=\s*(\S+)') { $v = $matches[1] } } } catch {}
+    $v -eq '1'
+}
+function Set-OpcaoMods([string]$pasta, [bool]$ligado) {
+    $p = Join-Path $pasta 'options.ini'
+    $val = $(if ($ligado) { '1' } else { '0' })
+    $t = $(if (Test-Path -LiteralPath $p) { [IO.File]::ReadAllText($p) } else { '' })
+    $re = '(?m)^[ \t]*mods[ \t]*=.*?(?=\r?$)'
+    if ([regex]::IsMatch($t, $re)) { $t = [regex]::Replace($t, $re, "mods = $val", 1) }
+    elseif ($t.Trim()) { $t = $t.TrimEnd() + "`nmods = $val`n" }
+    else { $t = "mods = $val`n" }
+    [IO.File]::WriteAllText($p, $t, (New-Object Text.UTF8Encoding $false))
+}
+function Get-ModsNormais {
+    $d = Get-PastaModsNormal
+    if (-not (Test-Path -LiteralPath $d)) { return @() }
+    @(Get-ChildItem -LiteralPath $d -File | Where-Object { $_.Extension -in '.dll', '.asi' } | ForEach-Object { $_.BaseName.Substring(0, 1).ToUpper() + $_.BaseName.Substring(1) })
+}
+function Update-BotaoMods { if ($btnMods) { $btnMods.Content = $(if (Get-OpcaoMods $JogoDir) { 'Mods · ligados' } else { 'Mods' }) } }
 
 # Devolve o que falta na pasta do coop ('' = tudo certo).
 function Test-PastaCoop([string]$p) {
@@ -94,6 +206,9 @@ function Test-PastaCoop([string]$p) {
 }
 
 function Update-Mods {
+    $m.NmTitulo.Text = 'No jogo que você abre pelo botão Jogar  ·  ' + (Get-NomeMotor)
+    Update-CartaoMods
+    Update-BotaoMods
     $m.ZroxArq.Text = $(if (Test-ZroxArq) { $script:mods.zrox } else { 'Nenhum Z-ROX.exe escolhido.' })
     $temVodka = Test-Path -LiteralPath (Join-Path $VodkaDir 'bin\launch.ps1')
     $pronta = Test-VmPronta
@@ -135,6 +250,27 @@ $barra = $ui.BtnSaves.Parent
 $barra.Children.Insert($barra.Children.IndexOf($ui.BtnSaves) + 1, $btnMods)
 $btnMods.Add_Click({ try { $m.Aviso.Text = ''; Update-Mods } catch { $m.Aviso.Text = $_.Exception.Message }; $painelMods.Visibility = 'Visible' })
 $m.Fechar.Add_Click({ $painelMods.Visibility = 'Collapsed' })
+Update-BotaoMods
+
+$m.NmLigado.Add_Click({
+    try {
+        $liga = [bool]$m.NmLigado.IsChecked
+        Set-OpcaoMods $JogoDir $liga
+        Update-CartaoMods; Update-BotaoMods
+        $m.Aviso.Text = $(if (Get-Process larp -ErrorAction SilentlyContinue) { 'O jogo está aberto agora: a mudança vale quando ele abrir de novo.' } else { '' })
+    } catch { $m.Aviso.Text = 'Não deu para salvar: ' + $_.Exception.Message; Update-Mods }
+})
+$m.NmInstalar.Add_Click({
+    try {
+        if (Get-Process larp -ErrorAction SilentlyContinue) { $m.Aviso.Text = 'Feche o jogo antes de instalar o Imóveis.'; return }
+        Start-Process powershell.exe -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "{0}" -Pasta "{1}"' -f (Join-Path $Raiz 'instalar-imoveis.ps1'), $JogoDir)
+        $m.Aviso.Text = 'Instalando na outra janela (uns 10 minutos). Quando terminar, feche e abra a janela Mods de novo.'
+    } catch { $m.Aviso.Text = 'Não deu para instalar: ' + $_.Exception.Message }
+})
+$m.NmPasta.Add_Click({
+    try { $d = Get-PastaModsNormal; New-Item -ItemType Directory -Force $d | Out-Null; Start-Process explorer.exe -ArgumentList ('"{0}"' -f $d) }
+    catch { $m.Aviso.Text = $_.Exception.Message }
+})
 
 $m.ZroxEscolher.Add_Click({
     try {
@@ -208,6 +344,7 @@ $m.VmJogar.Add_Click({
     try {
         if (Test-JogoRodando) { $m.Aviso.Text = 'Já tem um jogo aberto.'; return }
         if (-not (Test-VmPronta)) { $m.Aviso.Text = 'Crie a cópia primeiro.'; return }
+        Set-OpcaoMods $VodkaMods $true   # a copia e para brincar com mods: o launch.ps1 novo so carrega mods com "mods = 1"
         $arg = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Minimized -File "{0}"' -f (Join-Path $VodkaMods 'bin\launch.ps1')
         if ($cfg.perfil -ne 'series-x') { $arg += ' -SeriesS' }
         $antes = $env:SHIM_MCCOMPAT
