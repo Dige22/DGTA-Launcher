@@ -45,6 +45,7 @@ function Save-Mods { $script:mods | ConvertTo-Json | Set-Content $ModsFile -Enco
           <TextBlock x:Name="NmOutros" Foreground="#B9A8D0" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/>
           <WrapPanel Margin="0,10,0,0">
             <Button x:Name="NmInstalar" Content="Instalar Imóveis"/>
+            <Button x:Name="NmTraduzir" Content="Traduzir para português" Visibility="Collapsed"/>
             <Button x:Name="NmPasta" Content="Abrir a pasta dos mods"/>
           </WrapPanel>
         </StackPanel>
@@ -108,10 +109,10 @@ function Save-Mods { $script:mods | ConvertTo-Json | Set-Content $ModsFile -Enco
 '@
 $painelMods = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xamlMods))
 $m = @{}
-foreach ($n in 'NmTitulo', 'NmCartao', 'NmEstado', 'NmExplica', 'NmLista', 'NmOutros', 'NmInstalar', 'NmLigado', 'NmPasta', 'BtnAvancado', 'PainelAvancado', 'Fechar', 'VmStatus', 'VmJogar', 'VmCriar', 'VmKerosene', 'VmBaixar', 'ZroxArq', 'ZroxAuto', 'ZroxEscolher', 'ZroxAbrir', 'ZroxBaixar', 'CoopDir', 'CoopJogar', 'CoopEscolher', 'CoopSaveVodka', 'CoopSaveCnf', 'CoopBaixar', 'Aviso') { $m[$n] = $painelMods.FindName($n) }
+foreach ($n in 'NmTitulo', 'NmCartao', 'NmEstado', 'NmExplica', 'NmLista', 'NmOutros', 'NmInstalar', 'NmTraduzir', 'NmLigado', 'NmPasta', 'BtnAvancado', 'PainelAvancado', 'Fechar', 'VmStatus', 'VmJogar', 'VmCriar', 'VmKerosene', 'VmBaixar', 'ZroxArq', 'ZroxAuto', 'ZroxEscolher', 'ZroxAbrir', 'ZroxBaixar', 'CoopDir', 'CoopJogar', 'CoopEscolher', 'CoopSaveVodka', 'CoopSaveCnf', 'CoopBaixar', 'Aviso') { $m[$n] = $painelMods.FindName($n) }
 $estiloLink = $janela.FindResource('Link'); $estiloSel = $janela.FindResource('Seletor')
 $m.Fechar.Style = $estiloLink
-foreach ($n in 'NmInstalar', 'NmPasta', 'VmJogar', 'VmCriar', 'VmKerosene', 'ZroxEscolher', 'ZroxAbrir', 'CoopJogar', 'CoopEscolher', 'CoopSaveVodka', 'CoopSaveCnf') { $m[$n].Style = $estiloSel; $m[$n].Margin = '0,0,8,8' }
+foreach ($n in 'NmInstalar', 'NmTraduzir', 'NmPasta', 'VmJogar', 'VmCriar', 'VmKerosene', 'ZroxEscolher', 'ZroxAbrir', 'CoopJogar', 'CoopEscolher', 'CoopSaveVodka', 'CoopSaveCnf') { $m[$n].Style = $estiloSel; $m[$n].Margin = '0,0,8,8' }
 foreach ($n in 'VmBaixar', 'ZroxBaixar', 'CoopBaixar', 'BtnAvancado') { $m[$n].Style = $estiloLink }
 $m.BtnAvancado.Margin = '-10,16,0,0'
 $m.ZroxAuto.Style = $janela.FindResource('Chave'); $m.NmLigado.Style = $m.ZroxAuto.Style
@@ -129,6 +130,16 @@ function Get-EstadoImoveis {
     $roupa = (Test-Path -LiteralPath (Join-Path $d 'WardrobeStudio-setup-state.json')) -and (Test-Path -LiteralPath (Join-Path $d 'ViceHook.dll'))
     $outros = @(Get-ChildItem -LiteralPath $d -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in '.dll', '.asi' -and $_.Name -notin $ArqImoveis } | ForEach-Object { $_.BaseName })
     @{ casa = $casa; roupa = $roupa; completo = ($casa -and $roupa); algum = ($casa -or $roupa); outros = $outros }
+}
+# Homestead ainda em ingles, na versao que o launcher sabe traduzir? (SHA-256 "original" do mods-ptbr\homestead-ptbr.patch)
+function Test-FaltaTraduzir {
+    try {
+        $dll = Join-Path (Get-PastaModsNormal) 'homestead.dll'
+        $patch = Join-Path $Raiz 'mods-ptbr\homestead-ptbr.patch'
+        if (-not (Test-Path -LiteralPath $dll) -or -not (Test-Path -LiteralPath $patch)) { return $false }
+        $l = Select-String -LiteralPath $patch -Pattern '^original ([0-9a-fA-F]{64})' | Select-Object -First 1
+        return [bool]($l -and (Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash -eq $l.Matches[0].Groups[1].Value)
+    } catch { return $false }
 }
 function Update-CartaoMods {
     $liga = Get-OpcaoMods $JogoDir
@@ -156,6 +167,7 @@ function Update-CartaoMods {
     $m.NmOutros.Visibility = $(if ($e.outros.Count) { 'Visible' } else { 'Collapsed' })
     $m.NmInstalar.Visibility = $(if ($e.completo) { 'Collapsed' } else { 'Visible' })
     $m.NmInstalar.Content = $(if ($e.algum) { 'Completar Imóveis' } else { 'Instalar Imóveis' })
+    $m.NmTraduzir.Visibility = $(if (Test-FaltaTraduzir) { 'Visible' } else { 'Collapsed' })
 }
 [Windows.Controls.Grid]::SetRowSpan($painelMods, 10); [Windows.Controls.Grid]::SetColumnSpan($painelMods, 10)
 [void]$ui.Raiz.Children.Add($painelMods)
@@ -266,6 +278,14 @@ $m.NmInstalar.Add_Click({
         Start-Process powershell.exe -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "{0}" -Pasta "{1}"' -f (Join-Path $Raiz 'instalar-imoveis.ps1'), $JogoDir)
         $m.Aviso.Text = 'Instalando na outra janela (uns 10 minutos). Quando terminar, feche e abra a janela Mods de novo.'
     } catch { $m.Aviso.Text = 'Não deu para instalar: ' + $_.Exception.Message }
+})
+$m.NmTraduzir.Add_Click({
+    try {
+        if (Get-Process larp -ErrorAction SilentlyContinue) { $m.Aviso.Text = 'Feche o jogo antes de traduzir.'; return }
+        $p = Start-Process powershell.exe -WindowStyle Hidden -Wait -PassThru -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "{0}" -Pasta "{1}"' -f (Join-Path $Raiz 'mods-ptbr\aplicar-homestead-ptbr.ps1'), $JogoDir)
+        Update-CartaoMods
+        $m.Aviso.Text = $(if ($p.ExitCode -eq 0) { 'Pronto! As casas estão em português e os móveis giram de 5 em 5 graus (1 em 1 segurando LT ou Shift).' } else { 'Não deu para traduzir. O mod não mudou e continua funcionando em inglês.' })
+    } catch { $m.Aviso.Text = 'Não deu para traduzir: ' + $_.Exception.Message }
 })
 $m.NmPasta.Add_Click({
     try { $d = Get-PastaModsNormal; New-Item -ItemType Directory -Force $d | Out-Null; Start-Process explorer.exe -ArgumentList ('"{0}"' -f $d) }
