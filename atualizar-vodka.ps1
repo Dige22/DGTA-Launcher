@@ -286,6 +286,10 @@ try {
                 else { Copy-Item $item.FullName $dest -Force }
             }
 
+            # as escolhas feitas no menu do coop continuam
+            $ci = Join-Path $bk 'bin\runtime\shvi\coop.ini'; $cd = Join-Path $Bin 'runtime\shvi'
+            if ((Test-Path $ci) -and (Test-Path $cd)) { Copy-Item $ci $cd -Force }
+
             # 4. componentes que a versao nova pede
             Set-Status 'rodando' 'Conferindo os componentes (DLSS, Direct3D 12, frame gen)...' 75
             Invoke-Runtimes

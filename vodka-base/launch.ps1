@@ -50,9 +50,9 @@ if ($opt['stream_auto'] -eq '1') {
 }
 # Mods da pasta bin\mods (ex.: Homestead): so com "mods = 1" (chave na janela Mods do launcher). Sem isso o jogo abre sem nenhum mod.
 if ($opt['mods'] -ne '1') { $env:LARP_NO_MODS = '1' }
-# Coop local (4PlayersCoop, so no DGelo): "coop = 1" e a pasta runtime\shvi. O controle 2 entra como Lucia ao apertar Start.
-if ($opt['coop'] -eq '1' -and (Test-Path -LiteralPath (Join-Path $here 'runtime\shvi\plugins\story_probe.asi'))) {
-    $env:VICTORY_SCRIPTHOOK = '1'; $env:VICTORY_SCRIPTHOOK_DIR = Join-Path $here 'runtime'
+# Coop local (4PlayersCoop, so no DGelo): "coop = 1" e a pasta bin\runtime\shvi. O controle 2 entra como Lucia ao apertar Start.
+if ($opt['coop'] -eq '1' -and (Test-Path -LiteralPath (Join-Path $bin 'runtime\shvi\plugins\story_probe.asi'))) {
+    $env:VICTORY_SCRIPTHOOK = '1'; $env:VICTORY_SCRIPTHOOK_DIR = Join-Path $bin 'runtime'
     $env:LARP_DUALSENSE = 'auto'; $env:LARP_DS_TRIGGERS = '0'; $env:LARP_DS_HAPTICS = '0'
     Write-Host 'coop: ligado'
 }

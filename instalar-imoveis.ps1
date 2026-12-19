@@ -6,13 +6,16 @@
 # Baixa so dos sites oficiais e confere cada arquivo pelo SHA-256 desta versao. Antes, guarda uma copia dos saves.
 # O que ja estiver instalado e pulado (serve para completar). A pasta extraida do Wardrobe Studio fica em
 # downloads\imoveis: o Uninstall.bat dela e o unico jeito certo de tirar o guarda-roupa.
-param([Parameter(Mandatory = $true)][string]$Pasta)
+# -Automatico: chamado pela chave do launcher, sem janela. Nao espera Enter, liga a chave no fim e sai com codigo 1 se falhar.
+param([Parameter(Mandatory = $true)][string]$Pasta, [switch]$Automatico)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $Raiz = $PSScriptRoot
 $Mods = Join-Path $Pasta 'bin\mods'
 $Baixar = Join-Path $Raiz 'downloads\imoveis'
+. (Join-Path $Raiz 'opcoes-mods.ps1')
+$falhou = $false
 
 $Pacotes = @{
     homestead = @{ nome = 'Homestead 0.2.0-rc.16'; arq = 'Homestead-0.2.0-rc.16.zip'
@@ -47,13 +50,16 @@ try {
     Write-Host 'Nao feche esta janela nem abra o jogo ate terminar.'
     Write-Host ''
     if (Get-Process larp -ErrorAction SilentlyContinue) { throw 'feche o jogo antes.' }
+    $trava = New-Object Threading.Mutex($false, 'DGTA-Instalar-Mods')
+    try { $livreTrava = $trava.WaitOne(0) } catch [Threading.AbandonedMutexException] { $livreTrava = $true }
+    if (-not $livreTrava) { throw 'ja tem uma instalacao de mods rodando. Espere ela terminar.' }
     if (-not (Test-Path (Join-Path $Pasta 'bin\larp.exe'))) { throw "essa pasta nao tem o jogo: $Pasta" }
     $jogo = (Get-Content (Join-Path $Pasta 'game-dir.txt') -TotalCount 1).Trim()
     if (-not (Test-Path (Join-Path $jogo 'game_scarlett_master.exe'))) { throw "nao achei o jogo em $jogo" }
     $temHs = Test-Path (Join-Path $Mods 'homestead.dll')
     $temVh = Test-Path (Join-Path $Mods 'ViceHook.dll')
     $temWs = Test-Path (Join-Path $Mods 'WardrobeStudio-setup-state.json')
-    if ($temHs -and $temVh -and $temWs) { Write-Host 'O Imoveis ja esta instalado completo neste motor.' -ForegroundColor Green; Read-Host 'Aperte Enter para fechar' | Out-Null; exit 0 }
+    if ($temHs -and $temVh -and $temWs) { Write-Host 'O Imoveis ja esta instalado completo neste motor.' -ForegroundColor Green; Set-OpcaoMods $Pasta $true; if (-not $Automatico) { Read-Host 'Aperte Enter para fechar' | Out-Null }; exit 0 }
     $livre = (Get-PSDrive ($Raiz.Substring(0, 1))).Free / 1GB
     if (-not $temWs -and $livre -lt 3) { throw ("pouco espaco no disco: {0:N1} GB livres, precisa de 3 GB durante a instalacao." -f $livre) }
     New-Item -ItemType Directory -Force $Baixar, $Mods | Out-Null
@@ -111,13 +117,16 @@ try {
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Raiz 'mods-ptbr\aplicar-homestead-ptbr.ps1') -Pasta $Pasta
 
     Write-Host ''
-    Write-Host 'Imoveis instalado.' -ForegroundColor Green
-    Write-Host 'Para usar: no launcher, abra Mods e ligue a chave do Imoveis. Depois abra o jogo.'
+    Set-OpcaoMods $Pasta $true
+    Write-Host 'Imoveis instalado e ligado.' -ForegroundColor Green
+    Write-Host 'Para usar, e so abrir o jogo.'
     Write-Host '  Casas: pause e escolha Homestead (ou segure os dois sticks dentro de casa para mobiliar).'
     Write-Host '  Roupas: pause > Jogo > Wardrobe, ou o guarda-roupa da sua casa.'
     Write-Host 'Salve o jogo logo depois de comprar uma casa.'
 } catch {
     Write-Host ''
     Write-Host "Nao deu certo: $($_.Exception.Message)" -ForegroundColor Red
+    $falhou = $true
 }
-Read-Host 'Aperte Enter para fechar' | Out-Null
+if (-not $Automatico) { Read-Host 'Aperte Enter para fechar' | Out-Null }
+if ($falhou) { exit 1 }
