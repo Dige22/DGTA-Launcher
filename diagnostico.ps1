@@ -28,7 +28,7 @@ $reBusy = [regex]'card about (\d+)% busy'
 $reEspera = [regex]'waited for its pipeline in play ms=(\d+)'
 $reBudget = [regex]'pool budget lowered from (\d+) MB to (\d+) MB'
 $rePlaca = [regex]'selected high-performance adapter adapter=(.+?) vendor'
-$rePlacaNova = [regex]'selected hardware adapter name="([^"]+)"'
+$rePlacaNova = [regex]'selected hardware adapter name=(?:"([^"]+)"|(.+?) luid=)'
 $reFg = [regex]'options set: .*?frame_generation=([^,;]+)'
 
 $primeiro = $null; $ultimo = $null
@@ -62,7 +62,7 @@ foreach ($bruta in $linhas) {
     if ($l.Contains('waited for its pipeline in play')) { $m = $reEspera.Match($l); if ($m.Success) { $esperas.Add([int]$m.Groups[1].Value) }; continue }
     if (-not $budget -and $l.Contains('pool budget lowered')) { $m = $reBudget.Match($l); if ($m.Success) { $budget = [int]$m.Groups[2].Value } }
     if (-not $placa -and $l.Contains('high-performance adapter')) { $m = $rePlaca.Match($l); if ($m.Success) { $placa = $m.Groups[1].Value.Trim() } }
-    if (-not $placa -and $l.Contains('selected hardware adapter')) { $m = $rePlacaNova.Match($l); if ($m.Success) { $placa = $m.Groups[1].Value.Trim() } }
+    if (-not $placa -and $l.Contains('selected hardware adapter')) { $m = $rePlacaNova.Match($l); if ($m.Success) { $placa = ($m.Groups[1].Value + $m.Groups[2].Value).Trim() } }
     if (-not $fg -and $l.Contains('options set:')) { $m = $reFg.Match($l); if ($m.Success) { $fg = $m.Groups[1].Value.Trim() } }
     if ($l.Contains('commit headroom fell below')) { $memPc = $true }
     if ($l.Contains('title: ending')) { $fimNormal = $true }

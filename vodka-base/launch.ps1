@@ -13,7 +13,7 @@ $title = Join-Path $gameDir 'game_scarlett_master.exe'
 if (-not (Test-Path $title)) { throw "jogo nao encontrado em ${title}" }
 
 $ini = Join-Path $here 'options.ini'
-$opt = @{ frame_rate = '30'; stream_budget = 'default'; weather_fix = '0'; rt_hardware = '1'; mods = '0' }
+$opt = @{ frame_rate = '30'; stream_budget = 'default'; weather_fix = '0'; rt_hardware = '1'; mods = '0'; stream_auto = '0'; coop = '0' }
 if (Test-Path $ini) {
     foreach ($line in Get-Content $ini) {
         $t = ($line -replace '[;#].*$', '').Trim()
@@ -43,9 +43,22 @@ $env:LARP_PROMPTS = 'auto'
 if ($opt['weather_fix'] -eq '1') { $env:LARP_WEATHER_FIX = '1'; $env:LARP_RAIN_FIX = '1' }
 # Ray tracing desligado (botao no painel Graficos): so no DGelo 1.4+, que traz a luz substituta (pasta rt-off). Nos outros a imagem quebraria.
 if ($opt['rt_hardware'] -eq '0' -and (Test-Path (Join-Path $bin 'shader-replace\rt-off'))) { $env:LARP_RT = 'off' }
+# Ajuste automatico da memoria da placa (botao no painel Graficos): so no larp.exe que sabe fazer isso. O bin\ajuste-memoria.txt guarda o
+# tamanho desse larp.exe; com outro programa a variavel faria o motor recomecar os shaders, por isso confere antes.
+if ($opt['stream_auto'] -eq '1') {
+    try { if ([long](Get-Content (Join-Path $bin 'ajuste-memoria.txt') -TotalCount 1 -ErrorAction Stop) -eq (Get-Item (Join-Path $bin 'larp.exe')).Length) { $env:LARP_STREAM_AUTO = '1' } } catch {}
+}
 # Mods da pasta bin\mods (ex.: Homestead): so com "mods = 1" (chave na janela Mods do launcher). Sem isso o jogo abre sem nenhum mod.
 if ($opt['mods'] -ne '1') { $env:LARP_NO_MODS = '1' }
+# Coop local (4PlayersCoop, so no DGelo): "coop = 1" e a pasta runtime\shvi. O controle 2 entra como Lucia ao apertar Start.
+if ($opt['coop'] -eq '1' -and (Test-Path -LiteralPath (Join-Path $here 'runtime\shvi\plugins\story_probe.asi'))) {
+    $env:VICTORY_SCRIPTHOOK = '1'; $env:VICTORY_SCRIPTHOOK_DIR = Join-Path $here 'runtime'
+    $env:LARP_DUALSENSE = 'auto'; $env:LARP_DS_TRIGGERS = '0'; $env:LARP_DS_HAPTICS = '0'
+    Write-Host 'coop: ligado'
+}
 $env:LARP_MEM_LOG = '1'   # escreve no log a memoria da placa (o diagnostico do launcher usa)
+# Ajudantes do processador que traduzem os desenhos: numero de 1 a 8 no arquivo ajudantes.txt da pasta do jogo. Sem o arquivo, o motor escolhe.
+try { $aj = (Get-Content (Join-Path $here 'ajudantes.txt') -TotalCount 1 -ErrorAction Stop).Trim(); if ($aj -match '^[1-8]$') { $env:LARP_THIN_THREADS = $aj } } catch {}
 # Controles escolhidos no DGTA Launcher: modo de entrada (so controle -> sem teclado e mouse) e mapa do teclado.
 # Se der qualquer erro aqui, o jogo abre mesmo assim com o que o VODKA ja tinha.
 $modoEntrada = 'auto'

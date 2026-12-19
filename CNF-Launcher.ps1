@@ -1760,6 +1760,8 @@ $Graficos = @(
         op = [ordered]@{ 'off' = 'Desligado'; 'on' = 'Ligado'; 'boost' = 'Boost' } }
     @{ chave = 'ray_tracing'; arq = 'rt'; nome = 'Ray tracing'; dica = 'O jogo sempre usa ray tracing na iluminação (desligar quebra a luz). Aqui muda as sombras com ray tracing: mais alto fica mais bonito, mas pesa bastante no FPS.'
         op = [ordered]@{ 'baixo' = 'Baixo'; 'medio' = 'Médio'; 'alto' = 'Alto'; 'ultra' = 'Ultra'; 'default' = 'Do jogo (Xbox)' } }
+    @{ chave = 'nevoa'; arq = 'nev'; nome = 'Névoa e luz nas casas'; dica = 'Raios de sol, neblina e a luz das lâmpadas no ar. No Baixo aparecem listras na luz dentro das casas; o Médio deixa a luz mais bonita. Alto e Ultra pesam mais. Vale quando o jogo abrir de novo.'
+        op = [ordered]@{ 'low' = 'Baixo'; 'medium' = 'Médio'; 'high' = 'Alto'; 'ultra' = 'Ultra'; 'default' = 'Do jogo' } }
     @{ chave = 'motion_blur'; arq = 's'; nome = 'Desfoque de movimento'; dica = 'Borrão ao mexer a câmera.'
         op = [ordered]@{ 'off' = 'Desligado'; 'on' = 'Ligado' } }
     @{ chave = 'frame_rate'; arq = 'o'; nome = 'Limite de FPS'; dica = 'O máximo que o jogo tenta alcançar (30 é o do próprio jogo).'
@@ -1787,8 +1789,6 @@ $GrafExtras = @(
     @{ secao = 'REFLEXOS E LUZ'; chave = 'reflection_quality'; nome = 'Reflexos'; dica = 'Carros, vidros e chão molhado. Pesa bastante.'; op = (& $opNivel); leve = 'low' }
     @{ chave = 'mirror_quality'; nome = 'Espelhos'; dica = ''; op = (& $opNivel); leve = 'low' }
     @{ chave = 'global_illumination_quality'; nome = 'Iluminação geral'; dica = 'Luz que rebate no cenário. Muito baixo pode deixar lugares fechados estranhos.'; op = (& $opNivel); leve = 'default' }
-    @{ chave = 'volumetrics_quality'; nome = 'Neblina e raios de luz'; dica = ''; op = (& $opNivel); leve = 'low' }
-    @{ chave = 'volumetrics_lighting_quality'; nome = 'Luz na neblina'; dica = ''; op = (& $opNivel); leve = 'low' }
     @{ secao = 'PERSONAGENS E CENÁRIO'; chave = 'hair_simulation_quality'; nome = 'Cabelo (movimento)'; dica = ''; op = (& $opNivel); leve = 'default' }
     @{ chave = 'hair_gpu_memory_budget'; nome = 'Cabelo (memória da placa)'; dica = 'No alto gasta memória da placa.'; op = (& $opNivel); leve = 'default' }
     @{ chave = 'tree_quality'; nome = 'Árvores'; dica = ''; op = (& $opNivel); leve = 'low' }
@@ -1800,7 +1800,7 @@ $GrafExtras = @(
 $ExtrasPadrao = @{
     directional_shadow_quality = 'low'; local_shadow_quality = 'low'; shadow_soft_shadows = 'default'; shadow_grass_shadows = 'low'; shadow_long_shadows = 'off'; shadow_particle_shadows = 'off'
     water_quality = 'default'; water_simulation_quality = 'default'; water_lighting_quality = 'default'; water_reflection_ssr = 'default'
-    reflection_quality = 'low'; mirror_quality = 'low'; global_illumination_quality = 'default'; volumetrics_quality = 'low'; volumetrics_lighting_quality = 'low'
+    reflection_quality = 'low'; mirror_quality = 'low'; global_illumination_quality = 'default'
     hair_simulation_quality = 'default'; hair_gpu_memory_budget = 'default'; tree_quality = 'low'; grass_lod = '0.25'; object_detail_distance = '0.25'; particle_quality = 'default'
 }
 foreach ($g in $GrafExtras) { $g.arq = 's'; $g.extra = $true }
@@ -1836,6 +1836,15 @@ if ($Motor -in 'vodka', 'dgelo' -and ((Test-Path (Join-Path $JogoDir 'bin\dlss-n
     )
     $Graficos = @($Graficos[0..($iNr - 1)]) + $nr + @($Graficos[$iNr..($Graficos.Count - 1)])
 }
+# So no DGelo que sabe ajustar a memoria da placa sozinho (bin\ajuste-memoria.txt = tamanho do larp.exe que tem isso; o launch.ps1 confere igual)
+$temAjusteMem = $false
+if ($Motor -eq 'dgelo') { try { $temAjusteMem = [long](Get-Content (Join-Path $JogoDir 'bin\ajuste-memoria.txt') -TotalCount 1 -ErrorAction Stop) -eq (Get-Item (Join-Path $JogoDir 'bin\larp.exe')).Length } catch {} }
+if ($temAjusteMem) {
+    $iMem = [array]::FindIndex([object[]]$Graficos, [Predicate[object]] { param($x) $x.chave -eq 'stream_budget' })
+    $memAuto = @{ chave = 'stream_auto'; arq = 'o'; vazio = '0'; nome = 'Ajuste automático da memória'; dica = 'Experimental. Quando a placa passa do limite, o jogo usa menos memória em texturas e cenário, e volta ao normal quando sobra espaço. A opção "Memória da placa (VRAM)" vira o máximo. Pode travar menos, mas algumas texturas podem ficar mais simples. Vale quando o jogo abrir de novo.'
+        op = [ordered]@{ '0' = 'Desligado'; '1' = 'Ligado' } }
+    $Graficos = @($Graficos[0..$iMem]) + $memAuto + @($(if ($iMem + 1 -lt $Graficos.Count) { $Graficos[($iMem + 1)..($Graficos.Count - 1)] }))
+}
 # valor de VRAM fora da lista (mudado a mao no options.ini): aparece como opcao tambem
 $vramAtual = $(try { foreach ($l in [IO.File]::ReadAllLines($OptionsIni)) { if ($l -match '^\s*stream_budget\s*=\s*(\S+)') { $matches[1].ToLower() } } } catch { '' })
 $gv = $Graficos | Where-Object { $_.chave -eq 'stream_budget' }
@@ -1854,7 +1863,7 @@ $GrafRtx4050 = [ordered]@{
     traffic_density = 'default'; crowd_density = 'default'; draw_scale = 'default'
     directional_shadow_quality = 'low'; local_shadow_quality = 'low'; shadow_soft_shadows = 'low'; shadow_grass_shadows = 'low'; shadow_long_shadows = 'off'; shadow_particle_shadows = 'off'
     water_quality = 'low'; water_simulation_quality = 'low'; water_lighting_quality = 'low'; water_reflection_ssr = 'off'
-    reflection_quality = 'low'; mirror_quality = 'low'; global_illumination_quality = 'default'; volumetrics_quality = 'low'; volumetrics_lighting_quality = 'low'
+    reflection_quality = 'low'; mirror_quality = 'low'; global_illumination_quality = 'default'; nevoa = 'low'
     hair_simulation_quality = 'default'; hair_gpu_memory_budget = 'default'; tree_quality = 'low'; grass_lod = '0.25'; particle_quality = 'low'
     upscaler_sharpening = '0.5'; directional_screen_space_shadow_quality = '0'; small_cull_threshold = '2'; imposter_quality = 'low'; vehicle_lod_bias = '1'; vehicle_hd_count = '2'; weapon_max_texture_quality = 'medium'
 }
@@ -1869,9 +1878,12 @@ $RtNiveis = [ordered]@{
     ultra   = [ordered]@{ rt_directional_shadows = 'ultra'; rt_local_shadows = 'ultra'; rt_lod_light_shadows = 'on'; rt_dynamic_shadows = 'on' }
     default = [ordered]@{ rt_directional_shadows = 'default'; rt_local_shadows = 'default'; rt_lod_light_shadows = 'default'; rt_dynamic_shadows = 'default' }
 }
+# Nevoa: um botao do launcher = as 2 opcoes de nevoa do settings.ini juntas
+$NevoaChaves = 'volumetrics_quality', 'volumetrics_lighting_quality'
 function Get-ArqGrafico([string]$arq) { if ($arq -eq 'o') { $OptionsIni } else { $GraficosIni } }
 function Get-Grafico([string]$chave, [string]$arq) {
     if ($script:grafEspiar -and $script:grafEspiar.ContainsKey($chave)) { return [string]$script:grafEspiar[$chave] }
+    if ($arq -eq 'nev') { $v = (Get-Grafico $NevoaChaves[0] 's').ToLower(); return $(if ($v) { $v } else { 'default' }) }
     if ($arq -eq 'rt') {
         $atual = @{}; foreach ($k in $RtNiveis.baixo.Keys) { $v = (Get-Grafico $k 's').ToLower(); $atual[$k] = $(if ($v) { $v } else { 'default' }) }
         foreach ($n in $RtNiveis.Keys) { $igual = $true; foreach ($k in $RtNiveis[$n].Keys) { if ($atual[$k] -ne $RtNiveis[$n][$k]) { $igual = $false } }; if ($igual) { return $n } }
@@ -1887,6 +1899,7 @@ function Get-Grafico([string]$chave, [string]$arq) {
 }
 function Set-Grafico([string]$chave, [string]$valor, [string]$arq) {
     if ($arq -eq 'rt') { if ($RtNiveis.Contains($valor)) { foreach ($k in $RtNiveis[$valor].Keys) { Set-Grafico $k $RtNiveis[$valor][$k] 's' } }; return }
+    if ($arq -eq 'nev') { foreach ($k in $NevoaChaves) { Set-Grafico $k $valor 's' }; return }
     $p = Get-ArqGrafico $arq
     if (-not (Test-Path $p)) { return }
     $t = [IO.File]::ReadAllText($p)
@@ -1923,7 +1936,7 @@ foreach ($g in @($Graficos) + @($GrafExtras)) {
         $r = New-Object Windows.Controls.RadioButton
         $r.Style = $pilulaStyle; $r.GroupName = 'graf_' + $g.chave; $r.Content = $g.op[$k]; $r.Margin = '0,0,6,6'
         $r.Tag = @{ chave = $g.chave; valor = $k; arq = $g.arq }
-        $r.Add_Checked({ param($s) if ($script:grafCarregando) { return }; if ($s.Tag.arq -eq 'rt') { foreach ($k in $RtNiveis.baixo.Keys) { $script:grafPend.Remove($k) } }; $script:grafPend[$s.Tag.chave] = $s.Tag; Update-GrafPendente })
+        $r.Add_Checked({ param($s) if ($script:grafCarregando) { return }; if ($s.Tag.arq -eq 'rt') { foreach ($k in $RtNiveis.baixo.Keys) { $script:grafPend.Remove($k) } }; if ($s.Tag.arq -eq 'nev') { foreach ($k in $NevoaChaves) { $script:grafPend.Remove($k) } }; $script:grafPend[$s.Tag.chave] = $s.Tag; Update-GrafPendente })
         [void]$wrap.Children.Add($r); $lista += $r
     }
     $script:grafPilulas[$g.chave] = $lista
@@ -2178,7 +2191,7 @@ function Show-AbaGraficos {
     $ui.RolaExtras.Visibility = $(if ($ex) { 'Visible' } else { 'Collapsed' })
     $ui.RolaGraficos.Visibility = $(if ($ex) { 'Collapsed' } else { 'Visible' })
     foreach ($b in $ui.BtnExtraLeve, $ui.BtnExtraJogo, $ui.BtnExtraPadrao) { $b.Visibility = $(if ($ex) { 'Visible' } else { 'Collapsed' }) }
-    foreach ($b in $ui.BtnGrafFps, $ui.BtnGrafEquil, $ui.BtnGrafBonito, $ui.BtnGrafPadrao, $(if ($TipoVodka) { $ui.BtnGrafRtx4050; $ui.BtnGrafRtx3050 })) { if ($b) { $b.Visibility = $(if ($ex) { 'Collapsed' } else { 'Visible' }) } }
+    foreach ($b in @($ui.BtnGrafFps, $ui.BtnGrafEquil, $ui.BtnGrafBonito, $ui.BtnGrafPadrao) + @(if ($TipoVodka) { $ui.BtnGrafRtx4050; $ui.BtnGrafRtx3050 })) { if ($b) { $b.Visibility = $(if ($ex) { 'Collapsed' } else { 'Visible' }) } }
 }
 $ui.AbaGrafPrinc.Add_Checked({ Show-AbaGraficos })
 $ui.AbaGrafExtras.Add_Checked({ Show-AbaGraficos })
@@ -2805,7 +2818,7 @@ $ui.BtnGithub.Add_Click({ $e = Get-UpdEstado; $u = $(if ($e -and $e.info.pagina)
 $ui.ChkAutoBaixar.IsChecked = [bool]$cfg.auto_baixar
 $ui.ChkAutoBaixar.Add_Click({ $cfg.auto_baixar = [bool]$ui.ChkAutoBaixar.IsChecked; Save-Config })
 
-# ---------- Mods (Z-ROX e Coop; logica no mods.ps1). Se der erro, o launcher abre sem a aba. ----------
+# ---------- Mods (chaves Imoveis e Coop; logica no mods.ps1). Se der erro, o launcher abre sem a aba. ----------
 try { . (Join-Path $Raiz 'mods.ps1') } catch {}
 
 # ---------- Modo TV (tela cheia pelo controle; logica no tv.ps1). Se der erro, o launcher abre sem ele. ----------
